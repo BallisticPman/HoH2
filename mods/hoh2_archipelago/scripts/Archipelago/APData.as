@@ -1,0 +1,124 @@
+namespace HoH2Archipelago
+{
+	// Item IDs — must match worlds/hoh2/items.py
+	const int ITEM_PROG_GUILD_HALL       = 260001;
+	const int ITEM_PROG_BLACKSMITH       = 260002;
+	const int ITEM_PROG_MAGIC_SHOP       = 260003;
+	const int ITEM_PROG_CHAPEL           = 260004;
+	const int ITEM_PROG_TRAINING_GROUNDS = 260005;
+	const int ITEM_UNLOCK_GENERAL_STORE  = 260006;
+	const int ITEM_UNLOCK_HUNTERS_CABIN  = 260007;
+	const int ITEM_UNLOCK_TAVERN         = 260008;
+	const int ITEM_UNLOCK_TRADING_POST   = 260009;
+	const int ITEM_UNLOCK_APOTHECARY     = 260010;
+	const int ITEM_UNLOCK_ARCHITECT      = 260011;
+	const int ITEM_UNLOCK_LIBRARY        = 260012;
+	const int ITEM_UNLOCK_TAILOR         = 260013;
+	const int ITEM_UNLOCK_ENCHANTER      = 260014;
+	const int ITEM_GRIFFIN_MAP_DESK      = 260015;
+	const int ITEM_CELESTIAL_RUINS_KEY   = 260016;
+
+	const int ITEM_CLASS_ROGUE           = 260101;
+	const int ITEM_CLASS_WARLOCK         = 260102;
+	const int ITEM_CLASS_SORCERER        = 260103;
+	const int ITEM_CLASS_PRIEST          = 260104;
+	const int ITEM_DARK_CITADEL_SHORTCUT = 260105;
+	const int ITEM_BOON_VALOR            = 260106;
+	const int ITEM_BOON_ARCANE           = 260107;
+	const int ITEM_BOON_HUNT             = 260108;
+	const int ITEM_BOON_AVARICE          = 260109;
+	const int ITEM_BOON_BENEVOLENCE      = 260110;
+
+	const int ITEM_GOLD_POUCH            = 260201;
+	const int ITEM_WOOD_BUNDLE           = 260202;
+	const int ITEM_STONE_BUNDLE          = 260203;
+	const int ITEM_CRYSTAL_BUNDLE        = 260204;
+	const int ITEM_IRON_BUNDLE           = 260205;
+	const int ITEM_XP_TOME               = 260206;
+
+	const int ITEM_TRAP_CURSE            = 260301;
+	const int ITEM_TRAP_TAX              = 260302;
+	const int ITEM_TRAP_AMBUSH           = 260303;
+
+	// Location IDs — must match worlds/hoh2/locations.py
+	const int LOC_INTRO                  = 260001;
+
+	const int LOC_FOREST_1               = 260010;
+	const int LOC_FOREST_2               = 260011;
+	const int LOC_DARK_CAVES_1           = 260012;
+	const int LOC_DARK_CAVES_2           = 260013;
+	const int LOC_BOSS_TOTEM_POLE        = 260014;
+
+	const int LOC_FOREST_3               = 260020;
+	const int LOC_TEMPLE_1               = 260021;
+	const int LOC_CRYPT_1                = 260022;
+	const int LOC_CRYPT_2                = 260023;
+	const int LOC_BOSS_SHADOW_FACE       = 260024;
+
+	const int LOC_DUNGEON_1              = 260030;
+	const int LOC_DUNGEON_2              = 260031;
+	const int LOC_BOSS_ARISTA            = 260032;
+
+	const int LOC_BARRACKS_1             = 260040;
+	const int LOC_BARRACKS_2             = 260041;
+	const int LOC_BOSS_HARBINGERS        = 260042;
+
+	const int LOC_COURTS_1               = 260050;
+	const int LOC_COURTS_2               = 260051;
+	const int LOC_BOSS_SERPENTS          = 260052;
+
+	const int LOC_DARK_HALLS_1           = 260060;
+	const int LOC_BOSS_AVATAR            = 260061;
+
+	const int LOC_RESCUE_BLACKSMITH      = 260101;
+	const int LOC_RESCUE_DYER            = 260102;
+	const int LOC_RESCUE_ROGUE           = 260103;
+	const int LOC_RESCUE_WARLOCK         = 260104;
+	const int LOC_RESCUE_ARCHITECT       = 260105;
+	const int LOC_RESCUE_LIBRARIAN       = 260106;
+	const int LOC_RESCUE_SORCERER        = 260107;
+	const int LOC_RESCUE_ENCHANTER       = 260108;
+
+	const int LOC_BLDG_GUILD_HALL_1      = 260201;
+	const int LOC_BLDG_GUILD_HALL_2      = 260202;
+	const int LOC_BLDG_GUILD_HALL_3      = 260203;
+	const int LOC_BLDG_GUILD_HALL_4      = 260204;
+	const int LOC_BLDG_GUILD_HALL_5      = 260205;
+	const int LOC_BLDG_BLACKSMITH_1      = 260206;
+	const int LOC_BLDG_BLACKSMITH_2      = 260207;
+	const int LOC_BLDG_BLACKSMITH_3      = 260208;
+	const int LOC_BLDG_BLACKSMITH_4      = 260209;
+	const int LOC_BLDG_MAGIC_SHOP_1      = 260210;
+	const int LOC_BLDG_MAGIC_SHOP_2      = 260211;
+	const int LOC_BLDG_MAGIC_SHOP_3      = 260212;
+	const int LOC_BLDG_CHAPEL_1          = 260213;
+	const int LOC_BLDG_CHAPEL_2          = 260214;
+	const int LOC_BLDG_CHAPEL_3          = 260215;
+	const int LOC_BLDG_TRAINING_1        = 260216;
+	const int LOC_BLDG_TRAINING_2        = 260217;
+	const int LOC_BLDG_GENERAL_STORE_1   = 260218;
+	const int LOC_BLDG_HUNTERS_CABIN_1   = 260219;
+	const int LOC_BLDG_TAVERN_1          = 260220;
+	const int LOC_BLDG_TRADING_POST_1    = 260221;
+	const int LOC_BLDG_APOTHECARY_1      = 260222;
+	const int LOC_BLDG_ARCHITECT_1       = 260223;
+	const int LOC_BLDG_LIBRARY_1         = 260224;
+	const int LOC_BLDG_TAILOR_1          = 260225;
+	const int LOC_BLDG_ENCHANTER_1       = 260226;
+
+	const int LOC_SIDE_SPIDER_QUEEN      = 260301;
+	const int LOC_SIDE_BANDIT_LORD       = 260302;
+	const int LOC_SIDE_WRAITH            = 260303;
+
+	const int LOC_DLC_TRIAL_VALOR        = 260401;
+	const int LOC_DLC_TRIAL_ARCANE       = 260402;
+	const int LOC_DLC_TRIAL_HUNT         = 260403;
+	const int LOC_DLC_TRIAL_AVARICE      = 260404;
+	const int LOC_DLC_TRIAL_BENEVOLENCE  = 260405;
+	const int LOC_DLC_UNLOCK_PRIEST      = 260406;
+
+	// Goal enum — must match worlds/hoh2/options.py
+	const int GOAL_AVATAR                = 0;
+	const int GOAL_ALL_BASE_BOSSES       = 1;
+	const int GOAL_CELESTIAL_CHAMPION    = 2;
+}

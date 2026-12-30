@@ -1,0 +1,9 @@
+<dict>
+	<bool name="connected">false</bool>
+	<int name="item_count">0</int>
+	<int name="death_link_seq">0</int>
+	<int name="goal">0</int>
+	<int name="ng_plus_goal">0</int>
+	<bool name="include_celestial_ruins_dlc">false</bool>
+	<array name="items"></array>
+</dict>

@@ -1,0 +1,132 @@
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Any, ClassVar
+
+from BaseClasses import ItemClassification
+
+from ..client import HoH2Context, serialize_incoming_sval
+from ..locations import CELESTIAL_RUINS_DLC_LOCATIONS, LOCATION_NAME_TO_ID
+from .bases import HoH2TestBase
+
+
+class TestHoH2Default(HoH2TestBase):
+    """Default options: Avatar goal, DLC disabled, side missions/buildings/NPCs enabled."""
+
+    def test_dlc_disabled_locked_to_local_filler(self) -> None:
+        for loc_name in CELESTIAL_RUINS_DLC_LOCATIONS:
+            loc = self.world.get_location(loc_name)
+            self.assertTrue(loc.locked, f"{loc_name} should be locked when DLC is disabled")
+            self.assertIsNotNone(loc.item, f"{loc_name} should have a placed item")
+            assert loc.item is not None
+            self.assertEqual(loc.item.player, self.player, f"{loc_name} item must be local")
+            self.assertEqual(
+                loc.item.classification,
+                ItemClassification.filler,
+                f"{loc_name} must only contain filler when DLC is disabled",
+            )
+
+    def test_act_progression_requires_buildings(self) -> None:
+        self.assertTrue(self.can_reach_location("Forest - Level 1 Clear"))
+        self.assertTrue(self.can_reach_location("Boss: Totem Pole"))
+        self.assertFalse(self.can_reach_location("Boss: Shadow Face"))
+        self.assertFalse(self.can_reach_location("Boss: Avatar"))
+
+        self.collect_by_name(["Progressive Guild Hall", "Progressive Blacksmith"])
+        self.assertTrue(self.can_reach_location("Boss: Shadow Face"))
+        self.assertTrue(self.can_reach_location("Boss: Arista"))
+        self.assertFalse(self.can_reach_location("Boss: Avatar"))
+
+        self.collect_by_name(["Progressive Magic Shop", "Progressive Chapel"])
+        self.assertTrue(self.can_reach_location("Boss: Avatar"))
+
+
+class TestHoH2WithDLC(HoH2TestBase):
+    """Celestial Ruins DLC enabled with Celestial Champion goal."""
+
+    options: ClassVar[dict[str, Any]] = {
+        "goal": "celestial_champion",
+        "include_celestial_ruins_dlc": True,
+    }
+
+    def test_dlc_locations_unfilled_and_gated(self) -> None:
+        for loc_name in CELESTIAL_RUINS_DLC_LOCATIONS:
+            loc = self.world.get_location(loc_name)
+            self.assertFalse(loc.locked, f"{loc_name} should not be locked when DLC is enabled")
+
+        self.assertFalse(self.can_reach_location("DLC: Trial of Valor - Spirit of Valor"))
+        self.collect_by_name(["Progressive Guild Hall", "Progressive Blacksmith", "Progressive Chapel"])
+        self.assertFalse(self.can_reach_location("DLC: Trial of Valor - Spirit of Valor"))
+        self.collect_by_name(["Celestial Ruins Key"])
+        self.assertTrue(self.can_reach_location("DLC: Trial of Valor - Spirit of Valor"))
+
+
+class TestHoH2MinimalOptions(HoH2TestBase):
+    """All optional location groups disabled to verify itempool never exceeds location count."""
+
+    options: ClassVar[dict[str, Any]] = {
+        "goal": "avatar",
+        "include_celestial_ruins_dlc": False,
+        "include_side_missions": False,
+        "include_building_upgrades": False,
+        "include_npc_rescues": False,
+        "trap_chance": 25,
+    }
+
+    def test_minimal_completable(self) -> None:
+        self.assertTrue(self.can_reach_location("Rescue Townsfolk (Intro)"))
+        self.assertTrue(self.can_reach_location("Boss: Totem Pole"))
+        for loc_name in CELESTIAL_RUINS_DLC_LOCATIONS:
+            loc = self.world.get_location(loc_name)
+            self.assertTrue(loc.locked)
+            assert loc.item is not None
+            self.assertEqual(loc.item.player, self.player)
+            self.assertEqual(loc.item.classification, ItemClassification.filler)
+
+
+class TestHoH2AllBaseBossesGoal(HoH2TestBase):
+    """All Base Bosses goal forces side missions on."""
+
+    options: ClassVar[dict[str, Any]] = {
+        "goal": "all_base_bosses",
+        "include_side_missions": False,
+    }
+
+    def test_side_missions_auto_enabled(self) -> None:
+        self.assertTrue(bool(self.world.options.include_side_missions))
+        self.assertFalse(self.can_reach_location("Side Mission: Spider Caves - Spider Queen"))
+        self.collect_by_name(["Griffin Map Desk"])
+        self.assertTrue(self.can_reach_location("Side Mission: Spider Caves - Spider Queen"))
+
+
+class TestHoH2ClientBridge(unittest.IsolatedAsyncioTestCase):
+    def test_serialize_incoming_sval(self) -> None:
+        sval = serialize_incoming_sval(
+            {
+                "connected": True,
+                "death_link_seq": 2,
+                "slot_data": {"goal": 0, "ng_plus_goal": 1, "include_celestial_ruins_dlc": True},
+                "items_received": [{"index": 0, "item_id": 260001}],
+            }
+        )
+        self.assertIn('<bool name="connected">true</bool>', sval)
+        self.assertIn('<int name="item_id">260001</int>', sval)
+        self.assertIn('<bool name="include_celestial_ruins_dlc">true</bool>', sval)
+
+    async def test_poll_outgoing_log_and_json(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            hoh2_dir = Path(tmp)
+            ctx = HoH2Context(None, None)
+            try:
+                ctx.set_hoh2_dir(hoh2_dir)
+                totem_id = LOCATION_NAME_TO_ID["Boss: Totem Pole"]
+                (hoh2_dir / "HWR2.exe.log").write_text(
+                    f"INFO [AP_CHECK] {totem_id}\nINFO [AP_GOAL]\nINFO [AP_DEATH] Fell to Totem Pole\n",
+                    encoding="utf-8",
+                )
+                checked, victory, death = ctx.poll_outgoing_bridge()
+                self.assertIn(totem_id, checked)
+                self.assertTrue(victory)
+                self.assertEqual(death, "Fell to Totem Pole")
+            finally:
+                ctx.keep_alive_task.cancel()
