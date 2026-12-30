@@ -220,6 +220,8 @@ namespace HoH2Archipelago
 		g_dlcEnabled = GetParamBool(u, data, "include_celestial_ruins_dlc", false, false);
 
 		int dlSeq = GetParamInt(u, data, "death_link_seq", false, 0);
+		if (dlSeq < g_lastDeathLinkSeq)
+			g_lastDeathLinkSeq = 0;
 		if (dlSeq > g_lastDeathLinkSeq)
 		{
 			g_lastDeathLinkSeq = dlSeq;
