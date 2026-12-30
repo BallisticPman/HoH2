@@ -1,0 +1,114 @@
+name: Build HoH2 APWorld & Mod
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    paths:
+      - "worlds/hoh2/**"
+      - "mods/hoh2_archipelago/**"
+      - ".github/workflows/hoh2-release.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build hoh2.apworld, hoh2_archipelago.zip, and hoh2.yaml
+        run: |
+          python - <<'EOF'
+          import json
+          import pathlib
+          import shutil
+          import zipfile
+
+          dist = pathlib.Path("dist")
+          dist.mkdir(parents=True, exist_ok=True)
+
+          # 1. Build hoh2.apworld
+          apworld_path = dist / "hoh2.apworld"
+          world_src = pathlib.Path("worlds/hoh2")
+          with zipfile.ZipFile(apworld_path, "w", zipfile.ZIP_DEFLATED) as zf:
+              for path in sorted(world_src.rglob("*")):
+                  if not path.is_file():
+                      continue
+                  if "__pycache__" in path.parts or path.suffix in {".pyc", ".pyo"}:
+                      continue
+                  rel = pathlib.Path("hoh2") / path.relative_to(world_src)
+                  if path.name == "archipelago.json":
+                      manifest = json.loads(path.read_text(encoding="utf-8"))
+                      manifest["version"] = 7
+                      manifest["compatible_version"] = 7
+                      zf.writestr(rel.as_posix(), json.dumps(manifest, indent=4))
+                  else:
+                      zf.write(path, rel.as_posix())
+
+          # 2. Build hoh2_archipelago.zip (extract directly into HoH2's mods/ folder)
+          mod_zip_path = dist / "hoh2_archipelago.zip"
+          mod_src = pathlib.Path("mods/hoh2_archipelago")
+          with zipfile.ZipFile(mod_zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+              for path in sorted(mod_src.rglob("*")):
+                  if not path.is_file():
+                      continue
+                  rel = pathlib.Path("hoh2_archipelago") / path.relative_to(mod_src)
+                  zf.write(path, rel.as_posix())
+
+          # 3. Copy default player settings YAML
+          yaml_path = dist / "hoh2.yaml"
+          shutil.copyfile("worlds/hoh2/docs/hoh2.yaml", yaml_path)
+
+          print(f"Built {apworld_path} ({apworld_path.stat().st_size} bytes)")
+          print(f"Built {mod_zip_path} ({mod_zip_path.stat().st_size} bytes)")
+          print(f"Copied {yaml_path} ({yaml_path.stat().st_size} bytes)")
+          EOF
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoh2-archipelago-release
+          path: |
+            dist/hoh2.apworld
+            dist/hoh2_archipelago.zip
+            dist/hoh2.yaml
+          retention-days: 90
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: hoh2-archipelago-release
+          path: dist
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" dist/hoh2.apworld dist/hoh2_archipelago.zip dist/hoh2.yaml --clobber
+          else
+            gh release create "$TAG_NAME" dist/hoh2.apworld dist/hoh2_archipelago.zip dist/hoh2.yaml \
+              --title "Heroes of Hammerwatch 2 Archipelago $TAG_NAME" \
+              --generate-notes
+          fi

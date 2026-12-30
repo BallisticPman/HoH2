@@ -1,0 +1,216 @@
+﻿# Q. What is this file?
+# A. This file contains options which allow you to configure your multiworld experience while allowing
+#    others to play how they want as well.
+#
+# Q. How do I use it?
+# A. The options in this file are weighted. This means the higher number you assign to a value, the
+#    more chances you have for that option to be chosen. For example, an option like this:
+#
+#    map_shuffle:
+#      on: 5
+#      off: 15
+#
+#    Means you have 5 chances for map shuffle to occur, and 15 chances for map shuffle to be turned
+#    off.
+#
+# Q. I've never seen a file like this before. What characters am I allowed to use?
+# A. This is a .yaml file. You are allowed to use most characters.
+#    To test if your yaml is valid or not, you can use this website:
+#        http://www.yamllint.com/
+#    You can also verify that your Archipelago options are valid at this site:
+#        https://archipelago.gg/check
+
+# Your name in-game, limited to 16 characters.
+#     {player} will be replaced with the player's slot number.
+#     {PLAYER} will be replaced with the player's slot number, if that slot number is greater than 1.
+#     {number} will be replaced with the counter value of the name.
+#     {NUMBER} will be replaced with the counter value of the name, if the counter value is greater than 1.
+name: Player{number}
+
+# Used to describe your yaml. Useful if you have multiple files.
+description: Default Heroes of Hammerwatch 2 Template
+
+game: Heroes of Hammerwatch 2
+requires:
+  version: 0.6.7 # Version of Archipelago required for this yaml to work as expected.
+  game:
+    Heroes of Hammerwatch 2: 0.1.0 # Version of the world required for this yaml to work as expected.
+
+Heroes of Hammerwatch 2:
+  ################
+  # Game Options #
+  ################
+  progression_balancing:
+    # A system that can move progression earlier, to try and prevent the player from getting stuck and bored early.
+    # 
+    # A lower setting means more getting stuck. A higher setting means less getting stuck.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 99
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-99: 0 # random value between 0 and 99
+    disabled: 0 # equivalent to 0
+    normal: 50 # equivalent to 50
+    extreme: 0 # equivalent to 99
+
+  accessibility:
+    # Set rules for reachability of your items/locations.
+    # 
+    # **Full:** ensure everything can be reached and acquired.
+    # 
+    # **Minimal:** ensure what is needed to reach your goal can be acquired.
+    full: 50
+    minimal: 0
+
+  ##################
+  # Goal & Content #
+  ##################
+  goal:
+    # Determines the victory condition for Heroes of Hammerwatch 2.
+    # 
+    # - Avatar: Defeat the Avatar on Floor 21 of The Dark Citadel.
+    # - All Base Bosses: Defeat the Avatar plus all three side-mission bosses (Spider Queen, Bandit Lord, Wraith).
+    # - Celestial Champion: Defeat the Avatar and all five Celestial Ruins Spirit Trials (requires DLC enabled).
+    avatar: 50
+    all_base_bosses: 0
+    celestial_champion: 0
+
+  ng_plus_goal:
+    # Target New Game+ tier required when defeating the Avatar for goal completion.
+    # 0 means standard (NG+0) completion.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 3
+    0: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-3: 0 # random value between 0 and 3
+
+  include_celestial_ruins_dlc:
+    # Enable Celestial Ruins DLC progression (Priest class and the five Spirit Trials).
+    # When disabled, Celestial Ruins DLC locations are filled exclusively with local filler items
+    # and DLC progression items are excluded from the item pool.
+    'false': 50
+    'true': 0
+
+  include_side_missions:
+    # Include the three side map missions (Spider Caves, Bandit Keep, Ghostly Crypt) as locations
+    # and add the Griffin Map Desk unlock to the item pool.
+    'false': 0
+    'true': 50
+
+  include_building_upgrades:
+    # Include town building construction and tier upgrades as locations.
+    'false': 0
+    'true': 50
+
+  building_unlock_mode:
+    # Controls how town buildings and shop tiers are unlocked from the item pool.
+    # 
+    # - Ungrouped: Each town building/shop and its progressive upgrades are individual items in the pool;
+    #   receiving one immediately builds or upgrades that building in town.
+    # - Grouped: All buildings and shop tiers are grouped behind Progressive Guild Hall (construction)
+    #   tiers; each Progressive Guild Hall received builds/upgrades every building belonging to that tier.
+    ungrouped: 50
+    grouped: 0
+
+  gear_sanity:
+    # Add one location check per equipment slot (Main Hand, Off Hand, Two-Handed, Head, Chest,
+    # Feet, Hands, Back) for each NG+0 rarity (Common, Uncommon, Rare) — 24 checks total.
+    'false': 50
+    'true': 0
+
+  include_npc_rescues:
+    # Include dungeon NPC and hidden class rescues (Blacksmith, Dyer, Architect, Librarian, Enchanter,
+    # Rogue, Warlock, Sorcerer) as locations.
+    'false': 0
+    'true': 50
+
+  ######################
+  # Rewards & Trinkets #
+  ######################
+  persistent_trinket_max_rarity:
+    # Maximum rarity of persistent trinket items placed in the item pool.
+    # Persistent trinkets are re-applied automatically across runs and never reset.
+    none: 0
+    common: 0
+    uncommon: 0
+    rare: 50
+    epic: 0
+
+  persistent_trinket_count:
+    # Number of persistent trinket items added to the item pool (up to Persistent Trinket Max Rarity).
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 12
+    4: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-12: 0 # random value between 0 and 12
+
+  #######################
+  # Traps & Multiplayer #
+  #######################
+  trap_chance:
+    # Percentage chance that any filler item in the item pool is replaced by a trap
+    # (Curse Trap, Tax Trap, or Ambush Trap).
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 100
+    0: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-100: 0 # random value between 0 and 100
+
+  death_link:
+    # When you die, everyone who enabled death link dies. Of course, the reverse is true too.
+    'false': 50
+    'true': 0
+
+  ###########################
+  # Item & Location Options #
+  ###########################
+  local_items:
+    # Forces these items to be in their native world.
+    []
+
+  non_local_items:
+    # Forces these items to be outside their native world.
+    []
+
+  start_inventory:
+    # Start with the specified amount of these items. Example: {Bomb: 1, Arrow: 3}
+    {}
+
+  start_hints:
+    # Start with these item's locations prefilled into the ``!hint`` command.
+    []
+
+  start_location_hints:
+    # Start with these locations and their item prefilled into the ``!hint`` command.
+    []
+
+  exclude_locations:
+    # Prevent these locations from having an important item.
+    []
+
+  priority_locations:
+    # Prevent these locations from having an unimportant item.
+    []
+
+  item_links:
+    # Share part of your item pool with other players.
+    []
+
+  plando_items:
+    # Generic items plando.
+    []
