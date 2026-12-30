@@ -98,7 +98,7 @@ DEFAULT_ITEM_CLASSIFICATIONS: dict[str, ItemClassification] = {
     "Rogue Class Unlock": ItemClassification.useful,
     "Warlock Class Unlock": ItemClassification.useful,
     "Sorcerer Class Unlock": ItemClassification.useful,
-    "Priest Class Unlock": ItemClassification.useful,
+    "Priest Class Unlock": ItemClassification.progression,
     "Dark Citadel Shortcut": ItemClassification.useful,
     "Spirit Boon: Valor": ItemClassification.useful,
     "Spirit Boon: Arcane": ItemClassification.useful,

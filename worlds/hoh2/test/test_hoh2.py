@@ -60,6 +60,9 @@ class TestHoH2WithDLC(HoH2TestBase):
         self.assertFalse(self.can_reach_location("DLC: Trial of Valor - Spirit of Valor"))
         self.collect_by_name(["Celestial Ruins Key"])
         self.assertTrue(self.can_reach_location("DLC: Trial of Valor - Spirit of Valor"))
+        priest_items = [item for item in self.multiworld.itempool if item.name == "Priest Class Unlock"]
+        self.assertEqual(len(priest_items), 1)
+        self.assertEqual(priest_items[0].classification, ItemClassification.progression)
 
 
 class TestHoH2MinimalOptions(HoH2TestBase):

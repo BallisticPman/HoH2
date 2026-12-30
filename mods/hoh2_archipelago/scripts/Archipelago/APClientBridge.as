@@ -312,31 +312,21 @@ namespace HoH2Archipelago
 				SetApGrantedTownFlag(town, "mission_story_unlocked_architect");
 				break;
 
-			// Spirit Boons (DLC) — grant persistent blessing + XP so each boon empowers runs
+			// Spirit Boons (DLC — logical placeholders for v0.1)
 			case ITEM_BOON_VALOR:
 				if (town !is null) town.SetTownFlag(HashString("ap_boon_valor"), true, false);
-				GrantPersistentTrinket(plr, Item::Quality::Uncommon);
-				if (plr !is null) plr.GiveExperience(1500, true);
 				break;
 			case ITEM_BOON_ARCANE:
 				if (town !is null) town.SetTownFlag(HashString("ap_boon_arcane"), true, false);
-				GrantPersistentTrinket(plr, Item::Quality::Uncommon);
-				if (plr !is null) plr.GiveExperience(1500, true);
 				break;
 			case ITEM_BOON_HUNT:
 				if (town !is null) town.SetTownFlag(HashString("ap_boon_hunt"), true, false);
-				GrantPersistentTrinket(plr, Item::Quality::Uncommon);
-				if (plr !is null) plr.GiveExperience(1500, true);
 				break;
 			case ITEM_BOON_AVARICE:
 				if (town !is null) town.SetTownFlag(HashString("ap_boon_avarice"), true, false);
-				GrantPersistentTrinket(plr, Item::Quality::Uncommon);
-				if (plr !is null) plr.GiveExperience(1500, true);
 				break;
 			case ITEM_BOON_BENEVOLENCE:
 				if (town !is null) town.SetTownFlag(HashString("ap_boon_benevolence"), true, false);
-				GrantPersistentTrinket(plr, Item::Quality::Uncommon);
-				if (plr !is null) plr.GiveExperience(1500, true);
 				break;
 
 			// Persistent Trinkets (do not reset between runs)
@@ -557,32 +547,28 @@ namespace HoH2Archipelago
 			}
 		}
 
-		// Mission succeeded checks (side missions gated by Griffin Map Desk; DLC trials gated by Celestial Ruins Key)
+		// Mission succeeded checks
 		if (mState == int(MissionManager::MissionState::Succeeded) && mState != g_lastMissionState)
 		{
-			auto town = g_myTownRecord;
-			bool hasMapDesk = town !is null && town.HasTownFlag(HashString("ap_griffin_map_desk"));
-			bool hasDlcKey = g_dlcEnabled && town !is null && town.HasTownFlag(HashString("ap_celestial_ruins_key"));
-
 			if (mHash == HashString("story_intro_find_npcs"))
 				SendLocationCheck(LOC_INTRO);
 			else if (mHash == HashString("dark_citadel"))
 				SendLocationCheck(LOC_BOSS_AVATAR);
-			else if (hasMapDesk && mHash == HashString("spider_caves"))
+			else if (mHash == HashString("spider_caves"))
 				SendLocationCheck(LOC_SIDE_SPIDER_QUEEN);
-			else if (hasMapDesk && mHash == HashString("bandit_keep"))
+			else if (mHash == HashString("bandit_keep"))
 				SendLocationCheck(LOC_SIDE_BANDIT_LORD);
-			else if (hasMapDesk && mHash == HashString("crypt"))
+			else if (mHash == HashString("crypt"))
 				SendLocationCheck(LOC_SIDE_WRAITH);
-			else if (hasDlcKey && mHash == HashString("heaven_test_valor"))
+			else if (g_dlcEnabled && mHash == HashString("heaven_test_valor"))
 				SendLocationCheck(LOC_DLC_TRIAL_VALOR);
-			else if (hasDlcKey && mHash == HashString("heaven_test_arcane"))
+			else if (g_dlcEnabled && mHash == HashString("heaven_test_arcane"))
 				SendLocationCheck(LOC_DLC_TRIAL_ARCANE);
-			else if (hasDlcKey && mHash == HashString("heaven_test_hunt"))
+			else if (g_dlcEnabled && mHash == HashString("heaven_test_hunt"))
 				SendLocationCheck(LOC_DLC_TRIAL_HUNT);
-			else if (hasDlcKey && mHash == HashString("heaven_test_avarice"))
+			else if (g_dlcEnabled && mHash == HashString("heaven_test_avarice"))
 				SendLocationCheck(LOC_DLC_TRIAL_AVARICE);
-			else if (hasDlcKey && mHash == HashString("heaven_test_benevolence"))
+			else if (g_dlcEnabled && mHash == HashString("heaven_test_benevolence"))
 				SendLocationCheck(LOC_DLC_TRIAL_BENEVOLENCE);
 		}
 
