@@ -16,10 +16,26 @@ namespace HoH2Archipelago
 	int g_lastMissionState = -1;
 
 	array<int> g_sentChecks;
+	array<uint> g_apGrantedFlags;
 
 	bool HasSentCheck(int locId)
 	{
 		return g_sentChecks.find(locId) >= 0;
+	}
+
+	bool IsApGrantedFlag(uint flagHash)
+	{
+		return g_apGrantedFlags.find(flagHash) >= 0;
+	}
+
+	void SetApGrantedTownFlag(TownRecord@ town, const string &in flagName)
+	{
+		if (town is null)
+			return;
+		uint flagHash = HashString(flagName);
+		if (!town.HasTownFlag(flagHash) && !IsApGrantedFlag(flagHash))
+			g_apGrantedFlags.insertLast(flagHash);
+		town.SetTownFlag(flagHash, true, false);
 	}
 
 	void SendLocationCheck(int locId)
@@ -79,8 +95,7 @@ namespace HoH2Archipelago
 				GrantBuildingOrUpgrade(town, "guild_hall");
 				break;
 			case ITEM_PROG_BLACKSMITH:
-				if (town !is null)
-					town.SetTownFlag(HashString("mission_story_unlocked_blacksmith"), true, false);
+				SetApGrantedTownFlag(town, "mission_story_unlocked_blacksmith");
 				GrantBuildingOrUpgrade(town, "blacksmith");
 				break;
 			case ITEM_PROG_MAGIC_SHOP:
@@ -108,23 +123,19 @@ namespace HoH2Archipelago
 				GrantBuildingOrUpgrade(town, "apothecary");
 				break;
 			case ITEM_UNLOCK_ARCHITECT:
-				if (town !is null)
-					town.SetTownFlag(HashString("mission_story_unlocked_architect"), true, false);
+				SetApGrantedTownFlag(town, "mission_story_unlocked_architect");
 				GrantBuildingOrUpgrade(town, "architect");
 				break;
 			case ITEM_UNLOCK_LIBRARY:
-				if (town !is null)
-					town.SetTownFlag(HashString("mission_story_unlocked_librarian"), true, false);
+				SetApGrantedTownFlag(town, "mission_story_unlocked_librarian");
 				GrantBuildingOrUpgrade(town, "library");
 				break;
 			case ITEM_UNLOCK_TAILOR:
-				if (town !is null)
-					town.SetTownFlag(HashString("mission_story_unlocked_dyer"), true, false);
+				SetApGrantedTownFlag(town, "mission_story_unlocked_dyer");
 				GrantBuildingOrUpgrade(town, "tailor");
 				break;
 			case ITEM_UNLOCK_ENCHANTER:
-				if (town !is null)
-					town.SetTownFlag(HashString("mission_story_unlocked_enchanter"), true, false);
+				SetApGrantedTownFlag(town, "mission_story_unlocked_enchanter");
 				GrantBuildingOrUpgrade(town, "enchanter");
 				break;
 			case ITEM_GRIFFIN_MAP_DESK:
@@ -138,24 +149,19 @@ namespace HoH2Archipelago
 
 			// Hidden classes & shortcuts
 			case ITEM_CLASS_ROGUE:
-				if (town !is null)
-					town.SetTownFlag(HashString("unlocked_class_rogue"), true, false);
+				SetApGrantedTownFlag(town, "unlocked_class_rogue");
 				break;
 			case ITEM_CLASS_WARLOCK:
-				if (town !is null)
-					town.SetTownFlag(HashString("unlocked_class_warlock"), true, false);
+				SetApGrantedTownFlag(town, "unlocked_class_warlock");
 				break;
 			case ITEM_CLASS_SORCERER:
-				if (town !is null)
-					town.SetTownFlag(HashString("unlocked_class_sorcerer"), true, false);
+				SetApGrantedTownFlag(town, "unlocked_class_sorcerer");
 				break;
 			case ITEM_CLASS_PRIEST:
-				if (town !is null)
-					town.SetTownFlag(HashString("ap_unlocked_priest"), true, false);
+				SetApGrantedTownFlag(town, "unlocked_class_priest");
 				break;
 			case ITEM_DARK_CITADEL_SHORTCUT:
-				if (town !is null)
-					town.SetTownFlag(HashString("mission_story_unlocked_architect"), true, false);
+				SetApGrantedTownFlag(town, "mission_story_unlocked_architect");
 				break;
 
 			// Spirit Boons (DLC)
@@ -259,23 +265,34 @@ namespace HoH2Archipelago
 		if (town is null)
 			return;
 
-		// NPC & Class Rescue flags
-		if (town.HasTownFlag(HashString("mission_story_unlocked_blacksmith")))
+		// NPC & Class Rescue flags (ignore flags granted by Archipelago items)
+		uint hBlacksmith = HashString("mission_story_unlocked_blacksmith");
+		if (town.HasTownFlag(hBlacksmith) && !IsApGrantedFlag(hBlacksmith))
 			SendLocationCheck(LOC_RESCUE_BLACKSMITH);
-		if (town.HasTownFlag(HashString("mission_story_unlocked_dyer")))
+		uint hDyer = HashString("mission_story_unlocked_dyer");
+		if (town.HasTownFlag(hDyer) && !IsApGrantedFlag(hDyer))
 			SendLocationCheck(LOC_RESCUE_DYER);
-		if (town.HasTownFlag(HashString("unlocked_class_rogue")))
+		uint hRogue = HashString("unlocked_class_rogue");
+		if (town.HasTownFlag(hRogue) && !IsApGrantedFlag(hRogue))
 			SendLocationCheck(LOC_RESCUE_ROGUE);
-		if (town.HasTownFlag(HashString("unlocked_class_warlock")))
+		uint hWarlock = HashString("unlocked_class_warlock");
+		if (town.HasTownFlag(hWarlock) && !IsApGrantedFlag(hWarlock))
 			SendLocationCheck(LOC_RESCUE_WARLOCK);
-		if (town.HasTownFlag(HashString("mission_story_unlocked_architect")))
+		uint hArchitect = HashString("mission_story_unlocked_architect");
+		if (town.HasTownFlag(hArchitect) && !IsApGrantedFlag(hArchitect))
 			SendLocationCheck(LOC_RESCUE_ARCHITECT);
-		if (town.HasTownFlag(HashString("mission_story_unlocked_librarian")))
+		uint hLibrarian = HashString("mission_story_unlocked_librarian");
+		if (town.HasTownFlag(hLibrarian) && !IsApGrantedFlag(hLibrarian))
 			SendLocationCheck(LOC_RESCUE_LIBRARIAN);
-		if (town.HasTownFlag(HashString("unlocked_class_sorcerer")))
+		uint hSorcerer = HashString("unlocked_class_sorcerer");
+		if (town.HasTownFlag(hSorcerer) && !IsApGrantedFlag(hSorcerer))
 			SendLocationCheck(LOC_RESCUE_SORCERER);
-		if (town.HasTownFlag(HashString("mission_story_unlocked_enchanter")))
+		uint hEnchanter = HashString("mission_story_unlocked_enchanter");
+		if (town.HasTownFlag(hEnchanter) && !IsApGrantedFlag(hEnchanter))
 			SendLocationCheck(LOC_RESCUE_ENCHANTER);
+		uint hPriest = HashString("unlocked_class_priest");
+		if (g_dlcEnabled && town.HasTownFlag(hPriest) && !IsApGrantedFlag(hPriest))
+			SendLocationCheck(LOC_DLC_UNLOCK_PRIEST);
 
 		// Building tier checks (variation 0 = Tier 1, variation 1 = Tier 2, etc.)
 		int gh = town.GetVariationOnBuilding(HashString("guild_hall"));
@@ -478,6 +495,10 @@ namespace HoH2Archipelago
 		for (uint i = 0; i < g_sentChecks.length(); i++)
 			builder.PushInteger(g_sentChecks[i]);
 		builder.PopArray();
+		builder.PushArray("ap_granted_flags");
+		for (uint i = 0; i < g_apGrantedFlags.length(); i++)
+			builder.PushInteger(int(g_apGrantedFlags[i]));
+		builder.PopArray();
 	}
 
 	[Hook]
@@ -490,12 +511,20 @@ namespace HoH2Archipelago
 		g_lastDeathLinkSeq = GetParamInt(u, save, "ap_last_death_link_seq", false, 0);
 		g_goalSent = GetParamBool(u, save, "ap_goal_sent", false, false);
 		g_sentChecks.removeRange(0, g_sentChecks.length());
+		g_apGrantedFlags.removeRange(0, g_apGrantedFlags.length());
 
 		auto arr = GetParamArray(u, save, "ap_sent_checks", false);
 		if (arr !is null)
 		{
 			for (uint i = 0; i < arr.length(); i++)
 				g_sentChecks.insertLast(arr[i].GetInteger());
+		}
+
+		auto flagsArr = GetParamArray(u, save, "ap_granted_flags", false);
+		if (flagsArr !is null)
+		{
+			for (uint i = 0; i < flagsArr.length(); i++)
+				g_apGrantedFlags.insertLast(uint(flagsArr[i].GetInteger()));
 		}
 		ReplayAllSentChecks();
 	}
