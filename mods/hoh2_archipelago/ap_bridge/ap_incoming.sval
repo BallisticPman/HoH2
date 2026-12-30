@@ -7,9 +7,9 @@
 	<bool name="include_celestial_ruins_dlc">false</bool>
 	<int name="building_unlock_mode">0</int>
 	<bool name="gear_sanity">false</bool>
-	<bool name="include_shop_checks">true</bool>
-	<int name="shop_checks_per_zone">5</int>
-	<bool name="include_chest_checks">true</bool>
-	<int name="chest_checks_per_zone">5</int>
+	<bool name="include_shop_checks">false</bool>
+	<int name="shop_checks_per_zone">0</int>
+	<bool name="include_chest_checks">false</bool>
+	<int name="chest_checks_per_zone">0</int>
 	<array name="items"></array>
 </dict>

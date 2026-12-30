@@ -7,10 +7,10 @@ namespace HoH2Archipelago
 	bool g_dlcEnabled = false;
 	int g_buildingUnlockMode = BUILDING_MODE_UNGROUPED;
 	bool g_gearSanity = false;
-	bool g_includeShopChecks = true;
-	int g_shopChecksPerZone = 5;
-	bool g_includeChestChecks = true;
-	int g_chestChecksPerZone = 5;
+	bool g_includeShopChecks = false;
+	int g_shopChecksPerZone = 0;
+	bool g_includeChestChecks = false;
+	int g_chestChecksPerZone = 0;
 	int g_groupedConstructionTier = 0;
 	bool g_goalSent = false;
 	bool g_ignoringDeathLink = false;
@@ -394,10 +394,10 @@ namespace HoH2Archipelago
 		g_dlcEnabled = GetParamBool(u, data, "include_celestial_ruins_dlc", false, false);
 		g_buildingUnlockMode = GetParamInt(u, data, "building_unlock_mode", false, BUILDING_MODE_UNGROUPED);
 		g_gearSanity = GetParamBool(u, data, "gear_sanity", false, false);
-		g_includeShopChecks = GetParamBool(u, data, "include_shop_checks", false, true);
-		g_shopChecksPerZone = GetParamInt(u, data, "shop_checks_per_zone", false, 5);
-		g_includeChestChecks = GetParamBool(u, data, "include_chest_checks", false, true);
-		g_chestChecksPerZone = GetParamInt(u, data, "chest_checks_per_zone", false, 5);
+		g_includeShopChecks = GetParamBool(u, data, "include_shop_checks", false, false);
+		g_shopChecksPerZone = GetParamInt(u, data, "shop_checks_per_zone", false, 0);
+		g_includeChestChecks = GetParamBool(u, data, "include_chest_checks", false, false);
+		g_chestChecksPerZone = GetParamInt(u, data, "chest_checks_per_zone", false, 0);
 
 		int dlSeq = GetParamInt(u, data, "death_link_seq", false, 0);
 		if (dlSeq < g_lastDeathLinkSeq)
