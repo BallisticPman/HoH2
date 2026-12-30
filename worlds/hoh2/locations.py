@@ -88,6 +88,31 @@ LOCATION_NAME_TO_ID: dict[str, int] = {
     "DLC: Trial of Avarice - Spirit of Avarice": BASE_LOCATION_ID + 404,
     "DLC: Trial of Benevolence - Spirit of Benevolence": BASE_LOCATION_ID + 405,
     "DLC: Unlock Priest Class": BASE_LOCATION_ID + 406,
+    # Gear Sanity (8 equipment slots x 3 NG+0 rarities: Common, Uncommon, Rare)
+    "Gear: Main Hand (Common)": BASE_LOCATION_ID + 501,
+    "Gear: Main Hand (Uncommon)": BASE_LOCATION_ID + 502,
+    "Gear: Main Hand (Rare)": BASE_LOCATION_ID + 503,
+    "Gear: Off Hand (Common)": BASE_LOCATION_ID + 504,
+    "Gear: Off Hand (Uncommon)": BASE_LOCATION_ID + 505,
+    "Gear: Off Hand (Rare)": BASE_LOCATION_ID + 506,
+    "Gear: Two-Handed (Common)": BASE_LOCATION_ID + 507,
+    "Gear: Two-Handed (Uncommon)": BASE_LOCATION_ID + 508,
+    "Gear: Two-Handed (Rare)": BASE_LOCATION_ID + 509,
+    "Gear: Head (Common)": BASE_LOCATION_ID + 510,
+    "Gear: Head (Uncommon)": BASE_LOCATION_ID + 511,
+    "Gear: Head (Rare)": BASE_LOCATION_ID + 512,
+    "Gear: Chest (Common)": BASE_LOCATION_ID + 513,
+    "Gear: Chest (Uncommon)": BASE_LOCATION_ID + 514,
+    "Gear: Chest (Rare)": BASE_LOCATION_ID + 515,
+    "Gear: Feet (Common)": BASE_LOCATION_ID + 516,
+    "Gear: Feet (Uncommon)": BASE_LOCATION_ID + 517,
+    "Gear: Feet (Rare)": BASE_LOCATION_ID + 518,
+    "Gear: Hands (Common)": BASE_LOCATION_ID + 519,
+    "Gear: Hands (Uncommon)": BASE_LOCATION_ID + 520,
+    "Gear: Hands (Rare)": BASE_LOCATION_ID + 521,
+    "Gear: Back (Common)": BASE_LOCATION_ID + 522,
+    "Gear: Back (Uncommon)": BASE_LOCATION_ID + 523,
+    "Gear: Back (Rare)": BASE_LOCATION_ID + 524,
 }
 
 CELESTIAL_RUINS_DLC_LOCATIONS: tuple[str, ...] = (
@@ -134,6 +159,45 @@ SIDE_MISSION_LOCATIONS: tuple[str, ...] = (
     "Side Mission: Ghostly Crypt - Wraith",
 )
 
+GEAR_SANITY_COMMON_LOCATIONS: tuple[str, ...] = (
+    "Gear: Main Hand (Common)",
+    "Gear: Off Hand (Common)",
+    "Gear: Two-Handed (Common)",
+    "Gear: Head (Common)",
+    "Gear: Chest (Common)",
+    "Gear: Feet (Common)",
+    "Gear: Hands (Common)",
+    "Gear: Back (Common)",
+)
+
+GEAR_SANITY_UNCOMMON_LOCATIONS: tuple[str, ...] = (
+    "Gear: Main Hand (Uncommon)",
+    "Gear: Off Hand (Uncommon)",
+    "Gear: Two-Handed (Uncommon)",
+    "Gear: Head (Uncommon)",
+    "Gear: Chest (Uncommon)",
+    "Gear: Feet (Uncommon)",
+    "Gear: Hands (Uncommon)",
+    "Gear: Back (Uncommon)",
+)
+
+GEAR_SANITY_RARE_LOCATIONS: tuple[str, ...] = (
+    "Gear: Main Hand (Rare)",
+    "Gear: Off Hand (Rare)",
+    "Gear: Two-Handed (Rare)",
+    "Gear: Head (Rare)",
+    "Gear: Chest (Rare)",
+    "Gear: Feet (Rare)",
+    "Gear: Hands (Rare)",
+    "Gear: Back (Rare)",
+)
+
+GEAR_SANITY_LOCATIONS: tuple[str, ...] = (
+    *GEAR_SANITY_COMMON_LOCATIONS,
+    *GEAR_SANITY_UNCOMMON_LOCATIONS,
+    *GEAR_SANITY_RARE_LOCATIONS,
+)
+
 LOCATION_NAME_GROUPS: dict[str, set[str]] = {
     "Bosses": {
         "Boss: Totem Pole",
@@ -156,6 +220,7 @@ LOCATION_NAME_GROUPS: dict[str, set[str]] = {
     "Building Upgrades": set(BUILDING_LOCATIONS),
     "Side Missions": set(SIDE_MISSION_LOCATIONS),
     "Celestial Ruins DLC": set(CELESTIAL_RUINS_DLC_LOCATIONS),
+    "Gear Sanity": set(GEAR_SANITY_LOCATIONS),
 }
 
 
@@ -267,6 +332,11 @@ def create_regular_locations(world: HoH2World) -> None:
     if world.options.include_side_missions:
         side_missions = world.get_region("Side Missions")
         side_missions.add_locations(get_location_names_with_ids(SIDE_MISSION_LOCATIONS), HoH2Location)
+
+    if world.options.gear_sanity:
+        act1.add_locations(get_location_names_with_ids(GEAR_SANITY_COMMON_LOCATIONS), HoH2Location)
+        act2.add_locations(get_location_names_with_ids(GEAR_SANITY_UNCOMMON_LOCATIONS), HoH2Location)
+        act3.add_locations(get_location_names_with_ids(GEAR_SANITY_RARE_LOCATIONS), HoH2Location)
 
     # Celestial Ruins DLC locations are always created; when DLC is disabled they are locked
     # to local filler items so they never hold progression, useful, or other players' items.

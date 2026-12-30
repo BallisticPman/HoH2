@@ -38,6 +38,11 @@ ITEM_NAME_TO_ID: dict[str, int] = {
     "Spirit Boon: Hunt": BASE_ITEM_ID + 108,
     "Spirit Boon: Avarice": BASE_ITEM_ID + 109,
     "Spirit Boon: Benevolence": BASE_ITEM_ID + 110,
+    # Useful — Persistent Trinkets (do not reset between runs)
+    "Persistent Trinket (Common)": BASE_ITEM_ID + 111,
+    "Persistent Trinket (Uncommon)": BASE_ITEM_ID + 112,
+    "Persistent Trinket (Rare)": BASE_ITEM_ID + 113,
+    "Persistent Trinket (Epic)": BASE_ITEM_ID + 114,
     # Filler — Resources & XP
     "Gold Pouch": BASE_ITEM_ID + 201,
     "Wood Bundle": BASE_ITEM_ID + 202,
@@ -58,6 +63,13 @@ FILLER_ITEMS: tuple[str, ...] = (
     "Crystal Shard Bundle",
     "Iron Ore Bundle",
     "Experience Tome",
+)
+
+PERSISTENT_TRINKET_ITEMS: tuple[str, ...] = (
+    "Persistent Trinket (Common)",
+    "Persistent Trinket (Uncommon)",
+    "Persistent Trinket (Rare)",
+    "Persistent Trinket (Epic)",
 )
 
 TRAP_ITEMS: tuple[str, ...] = (
@@ -93,6 +105,10 @@ DEFAULT_ITEM_CLASSIFICATIONS: dict[str, ItemClassification] = {
     "Spirit Boon: Hunt": ItemClassification.useful,
     "Spirit Boon: Avarice": ItemClassification.useful,
     "Spirit Boon: Benevolence": ItemClassification.useful,
+    "Persistent Trinket (Common)": ItemClassification.useful,
+    "Persistent Trinket (Uncommon)": ItemClassification.useful,
+    "Persistent Trinket (Rare)": ItemClassification.useful,
+    "Persistent Trinket (Epic)": ItemClassification.useful,
     "Gold Pouch": ItemClassification.filler,
     "Wood Bundle": ItemClassification.filler,
     "Stone Bundle": ItemClassification.filler,
@@ -137,6 +153,7 @@ ITEM_NAME_GROUPS: dict[str, set[str]] = {
         "Spirit Boon: Benevolence",
     },
     "Resources": set(FILLER_ITEMS),
+    "Persistent Trinkets": set(PERSISTENT_TRINKET_ITEMS),
     "Traps": set(TRAP_ITEMS),
 }
 
@@ -159,7 +176,9 @@ def create_pure_filler_item(world: HoH2World) -> HoH2Item:
 
 def create_item_with_correct_classification(world: HoH2World, name: str) -> HoH2Item:
     classification = DEFAULT_ITEM_CLASSIFICATIONS[name]
-    if not world.options.include_building_upgrades and name in {
+    if not world.options.include_celestial_ruins_dlc and name in ITEM_NAME_GROUPS["Celestial Ruins DLC"]:
+        classification = ItemClassification.filler
+    elif not world.options.include_building_upgrades and name in {
         "Progressive Training Grounds",
         "General Store Unlock",
         "Hunters Cabin Unlock",
@@ -176,13 +195,17 @@ def create_item_with_correct_classification(world: HoH2World, name: str) -> HoH2
 
 
 def create_all_items(world: HoH2World) -> None:
+    from .options import BuildingUnlockMode
+
     itempool: list[Item] = []
+    grouped_buildings = world.options.building_unlock_mode == BuildingUnlockMode.option_grouped
 
     # Core Dark Citadel progression buildings
     itempool.extend(world.create_item("Progressive Guild Hall") for _ in range(5))
-    itempool.extend(world.create_item("Progressive Blacksmith") for _ in range(4))
-    itempool.extend(world.create_item("Progressive Magic Shop") for _ in range(2))
-    itempool.append(world.create_item("Progressive Chapel"))
+    if not grouped_buildings:
+        itempool.extend(world.create_item("Progressive Blacksmith") for _ in range(4))
+        itempool.extend(world.create_item("Progressive Magic Shop") for _ in range(2))
+        itempool.append(world.create_item("Progressive Chapel"))
 
     # Useful base-game unlocks
     itempool.append(world.create_item("Rogue Class Unlock"))
@@ -190,8 +213,8 @@ def create_all_items(world: HoH2World) -> None:
     itempool.append(world.create_item("Sorcerer Class Unlock"))
     itempool.append(world.create_item("Dark Citadel Shortcut"))
 
-    # Building upgrade progression items
-    if world.options.include_building_upgrades:
+    # Individual shop/building items (ungrouped mode only; grouped mode unlocks all tier buildings via Guild Hall)
+    if not grouped_buildings and world.options.include_building_upgrades:
         itempool.append(world.create_item("Progressive Magic Shop"))
         itempool.extend(world.create_item("Progressive Chapel") for _ in range(2))
         itempool.extend(world.create_item("Progressive Training Grounds") for _ in range(2))
@@ -220,6 +243,18 @@ def create_all_items(world: HoH2World) -> None:
         itempool.append(world.create_item("Spirit Boon: Benevolence"))
 
     unfilled_locations = len(world.multiworld.get_unfilled_locations(world.player))
+
+    # Persistent trinkets (useful, capped by max rarity option and available pool slots)
+    max_rarity = int(world.options.persistent_trinket_max_rarity)
+    trinket_count = int(world.options.persistent_trinket_count)
+    if max_rarity > 0 and trinket_count > 0:
+        allowed_trinkets = PERSISTENT_TRINKET_ITEMS[:max_rarity]
+        available_slots = max(0, unfilled_locations - len(itempool))
+        itempool.extend(
+            world.create_item(allowed_trinkets[i % len(allowed_trinkets)])
+            for i in range(min(trinket_count, available_slots))
+        )
+
     needed_filler = unfilled_locations - len(itempool)
     if needed_filler < 0:
         raise ValueError(

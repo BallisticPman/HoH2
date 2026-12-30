@@ -5,6 +5,9 @@ namespace HoH2Archipelago
 	int g_goalType = GOAL_AVATAR;
 	int g_ngPlusGoal = 0;
 	bool g_dlcEnabled = false;
+	int g_buildingUnlockMode = BUILDING_MODE_UNGROUPED;
+	bool g_gearSanity = false;
+	int g_groupedConstructionTier = 0;
 	bool g_goalSent = false;
 	bool g_ignoringDeathLink = false;
 
@@ -17,6 +20,9 @@ namespace HoH2Archipelago
 
 	array<int> g_sentChecks;
 	array<uint> g_apGrantedFlags;
+	array<string> g_pendingBuildings;
+	array<uint> g_persistentTrinketHashes;
+	array<int> g_pendingTrinketQualities;
 
 	bool HasSentCheck(int locId)
 	{
@@ -66,21 +72,155 @@ namespace HoH2Archipelago
 		return null;
 	}
 
-	void GrantBuildingOrUpgrade(TownRecord@ town, const string &in buildingId)
+	bool TryBuildOrUpgradeBuilding(TownRecord@ town, const string &in buildingId)
 	{
 		if (town is null)
-			return;
+			return false;
 		uint bHash = HashString(buildingId);
 		auto def = BuildingManagement::BuildingDef::Get(bHash);
 		if (def is null)
+			return true;
+
+		if (town.GetVariationOnBuilding(bHash) >= 0)
 		{
-			town.SetTownFlag(HashString("ap_building_" + buildingId), true, false);
+			town.IncrementVariationOnBuilding(def);
+			return true;
+		}
+
+		if (def.m_plotHash == 0)
+		{
+			town.AddBuilding(def, null, 0);
+			return true;
+		}
+
+		array<WorldScript::BuildingPlot@> plots;
+		for (uint i = 0; i < town.m_plots.length(); i++)
+		{
+			if (def.m_plotHash != town.m_plots[i].m_plotDefHash)
+				continue;
+			if (!town.m_plots[i].IsBuildable())
+				continue;
+			plots.insertLast(town.m_plots[i]);
+		}
+		if (plots.length() > 0)
+		{
+			town.AddBuilding(def, plots[randi(plots.length())], 0);
+			return true;
+		}
+		return false;
+	}
+
+	void GrantBuildingOrUpgrade(TownRecord@ town, const string &in buildingId)
+	{
+		if (!TryBuildOrUpgradeBuilding(town, buildingId))
+			g_pendingBuildings.insertLast(buildingId);
+	}
+
+	void ProcessPendingBuildings()
+	{
+		auto town = g_myTownRecord;
+		if (town is null || g_pendingBuildings.length() == 0)
+			return;
+
+		array<string> remaining;
+		for (uint i = 0; i < g_pendingBuildings.length(); i++)
+		{
+			if (!TryBuildOrUpgradeBuilding(town, g_pendingBuildings[i]))
+				remaining.insertLast(g_pendingBuildings[i]);
+		}
+		g_pendingBuildings = remaining;
+	}
+
+	void GrantGroupedConstructionTier(TownRecord@ town, int tier)
+	{
+		if (tier == 1)
+		{
+			GrantBuildingOrUpgrade(town, "guild_hall");
+			SetApGrantedTownFlag(town, "mission_story_unlocked_blacksmith");
+			GrantBuildingOrUpgrade(town, "blacksmith");
+			GrantBuildingOrUpgrade(town, "training_grounds");
+			GrantBuildingOrUpgrade(town, "general_store");
+			GrantBuildingOrUpgrade(town, "hunters_cabin");
+		}
+		else if (tier == 2)
+		{
+			GrantBuildingOrUpgrade(town, "guild_hall");
+			GrantBuildingOrUpgrade(town, "blacksmith");
+			GrantBuildingOrUpgrade(town, "magic_shop");
+			GrantBuildingOrUpgrade(town, "chapel");
+			GrantBuildingOrUpgrade(town, "training_grounds");
+			GrantBuildingOrUpgrade(town, "tavern");
+			GrantBuildingOrUpgrade(town, "trading_post");
+			SetApGrantedTownFlag(town, "mission_story_unlocked_dyer");
+			GrantBuildingOrUpgrade(town, "tailor");
+			GrantBuildingOrUpgrade(town, "apothecary");
+			SetApGrantedTownFlag(town, "mission_story_unlocked_enchanter");
+			GrantBuildingOrUpgrade(town, "enchanter");
+		}
+		else if (tier == 3)
+		{
+			GrantBuildingOrUpgrade(town, "guild_hall");
+			GrantBuildingOrUpgrade(town, "blacksmith");
+			GrantBuildingOrUpgrade(town, "magic_shop");
+			GrantBuildingOrUpgrade(town, "chapel");
+			SetApGrantedTownFlag(town, "mission_story_unlocked_architect");
+			GrantBuildingOrUpgrade(town, "architect");
+			SetApGrantedTownFlag(town, "mission_story_unlocked_librarian");
+			GrantBuildingOrUpgrade(town, "library");
+		}
+		else if (tier == 4)
+		{
+			GrantBuildingOrUpgrade(town, "guild_hall");
+			GrantBuildingOrUpgrade(town, "blacksmith");
+			GrantBuildingOrUpgrade(town, "magic_shop");
+			GrantBuildingOrUpgrade(town, "chapel");
+		}
+		else if (tier >= 5)
+		{
+			GrantBuildingOrUpgrade(town, "guild_hall");
+		}
+	}
+
+	void GrantPersistentTrinket(PlayerRecord@ plr, Item::Quality quality)
+	{
+		if (plr is null || plr.trinketInventory is null)
+		{
+			g_pendingTrinketQualities.insertLast(int(quality));
 			return;
 		}
-		if (town.GetVariationOnBuilding(bHash) >= 0)
-			town.IncrementVariationOnBuilding(def);
-		else
-			town.SetTownFlag(HashString("ap_building_" + buildingId), true, false);
+		auto trinket = Item::GetRandomTrinket(plr, quality);
+		if (trinket is null)
+			return;
+		if (g_persistentTrinketHashes.find(trinket.m_idHash) < 0)
+			g_persistentTrinketHashes.insertLast(trinket.m_idHash);
+		if (!plr.trinketInventory.HasItem(trinket.m_idHash))
+			plr.trinketInventory.Add(trinket);
+	}
+
+	void EnsurePersistentTrinkets()
+	{
+		auto plr = GetLocalPlayerRecord();
+		if (plr is null || plr.trinketInventory is null)
+			return;
+
+		if (g_pendingTrinketQualities.length() > 0)
+		{
+			array<int> pending = g_pendingTrinketQualities;
+			g_pendingTrinketQualities.removeRange(0, g_pendingTrinketQualities.length());
+			for (uint i = 0; i < pending.length(); i++)
+				GrantPersistentTrinket(plr, Item::Quality(pending[i]));
+		}
+
+		for (uint i = 0; i < g_persistentTrinketHashes.length(); i++)
+		{
+			uint tHash = g_persistentTrinketHashes[i];
+			if (!plr.trinketInventory.HasItem(tHash))
+			{
+				auto trinket = Item::Trinket::Get(tHash);
+				if (trinket !is null)
+					plr.trinketInventory.Add(trinket);
+			}
+		}
 	}
 
 	void ApplyReceivedItem(int itemId)
@@ -92,7 +232,15 @@ namespace HoH2Archipelago
 		{
 			// Town buildings & unlocks
 			case ITEM_PROG_GUILD_HALL:
-				GrantBuildingOrUpgrade(town, "guild_hall");
+				if (g_buildingUnlockMode == BUILDING_MODE_GROUPED)
+				{
+					g_groupedConstructionTier++;
+					GrantGroupedConstructionTier(town, g_groupedConstructionTier);
+				}
+				else
+				{
+					GrantBuildingOrUpgrade(town, "guild_hall");
+				}
 				break;
 			case ITEM_PROG_BLACKSMITH:
 				SetApGrantedTownFlag(town, "mission_story_unlocked_blacksmith");
@@ -164,21 +312,45 @@ namespace HoH2Archipelago
 				SetApGrantedTownFlag(town, "mission_story_unlocked_architect");
 				break;
 
-			// Spirit Boons (DLC)
+			// Spirit Boons (DLC) — grant persistent blessing + XP so each boon empowers runs
 			case ITEM_BOON_VALOR:
 				if (town !is null) town.SetTownFlag(HashString("ap_boon_valor"), true, false);
+				GrantPersistentTrinket(plr, Item::Quality::Uncommon);
+				if (plr !is null) plr.GiveExperience(1500, true);
 				break;
 			case ITEM_BOON_ARCANE:
 				if (town !is null) town.SetTownFlag(HashString("ap_boon_arcane"), true, false);
+				GrantPersistentTrinket(plr, Item::Quality::Uncommon);
+				if (plr !is null) plr.GiveExperience(1500, true);
 				break;
 			case ITEM_BOON_HUNT:
 				if (town !is null) town.SetTownFlag(HashString("ap_boon_hunt"), true, false);
+				GrantPersistentTrinket(plr, Item::Quality::Uncommon);
+				if (plr !is null) plr.GiveExperience(1500, true);
 				break;
 			case ITEM_BOON_AVARICE:
 				if (town !is null) town.SetTownFlag(HashString("ap_boon_avarice"), true, false);
+				GrantPersistentTrinket(plr, Item::Quality::Uncommon);
+				if (plr !is null) plr.GiveExperience(1500, true);
 				break;
 			case ITEM_BOON_BENEVOLENCE:
 				if (town !is null) town.SetTownFlag(HashString("ap_boon_benevolence"), true, false);
+				GrantPersistentTrinket(plr, Item::Quality::Uncommon);
+				if (plr !is null) plr.GiveExperience(1500, true);
+				break;
+
+			// Persistent Trinkets (do not reset between runs)
+			case ITEM_PERSISTENT_TRINKET_COMMON:
+				GrantPersistentTrinket(plr, Item::Quality::Common);
+				break;
+			case ITEM_PERSISTENT_TRINKET_UNCOMMON:
+				GrantPersistentTrinket(plr, Item::Quality::Uncommon);
+				break;
+			case ITEM_PERSISTENT_TRINKET_RARE:
+				GrantPersistentTrinket(plr, Item::Quality::Rare);
+				break;
+			case ITEM_PERSISTENT_TRINKET_EPIC:
+				GrantPersistentTrinket(plr, Item::Quality::Epic);
 				break;
 
 			// Filler resource bundles
@@ -224,6 +396,8 @@ namespace HoH2Archipelago
 		g_goalType = GetParamInt(u, data, "goal", false, GOAL_AVATAR);
 		g_ngPlusGoal = GetParamInt(u, data, "ng_plus_goal", false, 0);
 		g_dlcEnabled = GetParamBool(u, data, "include_celestial_ruins_dlc", false, false);
+		g_buildingUnlockMode = GetParamInt(u, data, "building_unlock_mode", false, BUILDING_MODE_UNGROUPED);
+		g_gearSanity = GetParamBool(u, data, "gear_sanity", false, false);
 
 		int dlSeq = GetParamInt(u, data, "death_link_seq", false, 0);
 		if (dlSeq < g_lastDeathLinkSeq)
@@ -383,28 +557,32 @@ namespace HoH2Archipelago
 			}
 		}
 
-		// Mission succeeded checks
+		// Mission succeeded checks (side missions gated by Griffin Map Desk; DLC trials gated by Celestial Ruins Key)
 		if (mState == int(MissionManager::MissionState::Succeeded) && mState != g_lastMissionState)
 		{
+			auto town = g_myTownRecord;
+			bool hasMapDesk = town !is null && town.HasTownFlag(HashString("ap_griffin_map_desk"));
+			bool hasDlcKey = g_dlcEnabled && town !is null && town.HasTownFlag(HashString("ap_celestial_ruins_key"));
+
 			if (mHash == HashString("story_intro_find_npcs"))
 				SendLocationCheck(LOC_INTRO);
 			else if (mHash == HashString("dark_citadel"))
 				SendLocationCheck(LOC_BOSS_AVATAR);
-			else if (mHash == HashString("spider_caves"))
+			else if (hasMapDesk && mHash == HashString("spider_caves"))
 				SendLocationCheck(LOC_SIDE_SPIDER_QUEEN);
-			else if (mHash == HashString("bandit_keep"))
+			else if (hasMapDesk && mHash == HashString("bandit_keep"))
 				SendLocationCheck(LOC_SIDE_BANDIT_LORD);
-			else if (mHash == HashString("crypt"))
+			else if (hasMapDesk && mHash == HashString("crypt"))
 				SendLocationCheck(LOC_SIDE_WRAITH);
-			else if (mHash == HashString("heaven_test_valor"))
+			else if (hasDlcKey && mHash == HashString("heaven_test_valor"))
 				SendLocationCheck(LOC_DLC_TRIAL_VALOR);
-			else if (mHash == HashString("heaven_test_arcane"))
+			else if (hasDlcKey && mHash == HashString("heaven_test_arcane"))
 				SendLocationCheck(LOC_DLC_TRIAL_ARCANE);
-			else if (mHash == HashString("heaven_test_hunt"))
+			else if (hasDlcKey && mHash == HashString("heaven_test_hunt"))
 				SendLocationCheck(LOC_DLC_TRIAL_HUNT);
-			else if (mHash == HashString("heaven_test_avarice"))
+			else if (hasDlcKey && mHash == HashString("heaven_test_avarice"))
 				SendLocationCheck(LOC_DLC_TRIAL_AVARICE);
-			else if (mHash == HashString("heaven_test_benevolence"))
+			else if (hasDlcKey && mHash == HashString("heaven_test_benevolence"))
 				SendLocationCheck(LOC_DLC_TRIAL_BENEVOLENCE);
 		}
 
@@ -452,13 +630,71 @@ namespace HoH2Archipelago
 		}
 	}
 
+	void CheckEquipmentItem(Equipment::Equipment@ eq)
+	{
+		if (eq is null)
+			return;
+
+		int offset = -1;
+		Item::Quality q = eq.GetQuality();
+		if (q == Item::Quality::Common)
+			offset = 0;
+		else if (q == Item::Quality::Uncommon)
+			offset = 1;
+		else if (q == Item::Quality::Rare)
+			offset = 2;
+		else
+			return;
+
+		Equipment::Slot slot = eq.GetSlot();
+		if (slot == Equipment::Slot::MainHand)
+			SendLocationCheck(LOC_GEAR_MAINHAND_COMMON + offset);
+		else if (slot == Equipment::Slot::OffHand)
+			SendLocationCheck(LOC_GEAR_OFFHAND_COMMON + offset);
+		else if (slot == Equipment::Slot::TwoHanded)
+			SendLocationCheck(LOC_GEAR_TWOHAND_COMMON + offset);
+		else if (slot == Equipment::Slot::Head)
+			SendLocationCheck(LOC_GEAR_HEAD_COMMON + offset);
+		else if (slot == Equipment::Slot::Chest)
+			SendLocationCheck(LOC_GEAR_CHEST_COMMON + offset);
+		else if (slot == Equipment::Slot::Feet)
+			SendLocationCheck(LOC_GEAR_FEET_COMMON + offset);
+		else if (slot == Equipment::Slot::Hands)
+			SendLocationCheck(LOC_GEAR_HANDS_COMMON + offset);
+		else if (slot == Equipment::Slot::Back)
+			SendLocationCheck(LOC_GEAR_BACK_COMMON + offset);
+	}
+
+	void ScanGearChecks()
+	{
+		if (!g_gearSanity)
+			return;
+		auto plr = GetLocalPlayerRecord();
+		if (plr is null)
+			return;
+
+		if (plr.equipped !is null)
+		{
+			for (uint i = 0; i < plr.equipped.m_items.length(); i++)
+				CheckEquipmentItem(plr.equipped.m_items[i]);
+		}
+		if (plr.equipInventory !is null)
+		{
+			for (uint i = 0; i < plr.equipInventory.m_items.length(); i++)
+				CheckEquipmentItem(plr.equipInventory.m_items[i]);
+		}
+	}
+
 	[Hook]
 	void GameModeStart(AGameplayGameMode@ gm, SValue@ save)
 	{
 		g_pollTimerMs = 0;
 		ReplayAllSentChecks();
 		PollIncomingBridge();
+		ProcessPendingBuildings();
+		EnsurePersistentTrinkets();
 		ScanTownChecks();
+		ScanGearChecks();
 	}
 
 	[Hook]
@@ -470,7 +706,10 @@ namespace HoH2Archipelago
 		g_pollTimerMs = 0;
 
 		PollIncomingBridge();
+		ProcessPendingBuildings();
+		EnsurePersistentTrinkets();
 		ScanTownChecks();
+		ScanGearChecks();
 		ScanMissionProgress();
 	}
 
@@ -490,6 +729,7 @@ namespace HoH2Archipelago
 			return;
 		builder.PushInteger("ap_last_item_index", g_lastProcessedItemIndex);
 		builder.PushInteger("ap_last_death_link_seq", g_lastDeathLinkSeq);
+		builder.PushInteger("ap_grouped_construction_tier", g_groupedConstructionTier);
 		builder.PushBoolean("ap_goal_sent", g_goalSent);
 		builder.PushArray("ap_sent_checks");
 		for (uint i = 0; i < g_sentChecks.length(); i++)
@@ -498,6 +738,18 @@ namespace HoH2Archipelago
 		builder.PushArray("ap_granted_flags");
 		for (uint i = 0; i < g_apGrantedFlags.length(); i++)
 			builder.PushInteger(int(g_apGrantedFlags[i]));
+		builder.PopArray();
+		builder.PushArray("ap_pending_buildings");
+		for (uint i = 0; i < g_pendingBuildings.length(); i++)
+			builder.PushString(g_pendingBuildings[i]);
+		builder.PopArray();
+		builder.PushArray("ap_persistent_trinkets");
+		for (uint i = 0; i < g_persistentTrinketHashes.length(); i++)
+			builder.PushInteger(int(g_persistentTrinketHashes[i]));
+		builder.PopArray();
+		builder.PushArray("ap_pending_trinket_qualities");
+		for (uint i = 0; i < g_pendingTrinketQualities.length(); i++)
+			builder.PushInteger(g_pendingTrinketQualities[i]);
 		builder.PopArray();
 	}
 
@@ -509,9 +761,13 @@ namespace HoH2Archipelago
 		UnitPtr u;
 		g_lastProcessedItemIndex = GetParamInt(u, save, "ap_last_item_index", false, -1);
 		g_lastDeathLinkSeq = GetParamInt(u, save, "ap_last_death_link_seq", false, 0);
+		g_groupedConstructionTier = GetParamInt(u, save, "ap_grouped_construction_tier", false, 0);
 		g_goalSent = GetParamBool(u, save, "ap_goal_sent", false, false);
 		g_sentChecks.removeRange(0, g_sentChecks.length());
 		g_apGrantedFlags.removeRange(0, g_apGrantedFlags.length());
+		g_pendingBuildings.removeRange(0, g_pendingBuildings.length());
+		g_persistentTrinketHashes.removeRange(0, g_persistentTrinketHashes.length());
+		g_pendingTrinketQualities.removeRange(0, g_pendingTrinketQualities.length());
 
 		auto arr = GetParamArray(u, save, "ap_sent_checks", false);
 		if (arr !is null)
@@ -525,6 +781,27 @@ namespace HoH2Archipelago
 		{
 			for (uint i = 0; i < flagsArr.length(); i++)
 				g_apGrantedFlags.insertLast(uint(flagsArr[i].GetInteger()));
+		}
+
+		auto bldgArr = GetParamArray(u, save, "ap_pending_buildings", false);
+		if (bldgArr !is null)
+		{
+			for (uint i = 0; i < bldgArr.length(); i++)
+				g_pendingBuildings.insertLast(bldgArr[i].GetString());
+		}
+
+		auto trinketArr = GetParamArray(u, save, "ap_persistent_trinkets", false);
+		if (trinketArr !is null)
+		{
+			for (uint i = 0; i < trinketArr.length(); i++)
+				g_persistentTrinketHashes.insertLast(uint(trinketArr[i].GetInteger()));
+		}
+
+		auto pendingTrinketArr = GetParamArray(u, save, "ap_pending_trinket_qualities", false);
+		if (pendingTrinketArr !is null)
+		{
+			for (uint i = 0; i < pendingTrinketArr.length(); i++)
+				g_pendingTrinketQualities.insertLast(pendingTrinketArr[i].GetInteger());
 		}
 		ReplayAllSentChecks();
 	}

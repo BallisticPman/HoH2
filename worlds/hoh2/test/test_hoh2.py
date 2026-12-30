@@ -6,7 +6,8 @@ from typing import Any, ClassVar
 from BaseClasses import ItemClassification
 
 from ..client import HoH2Context, serialize_incoming_sval
-from ..locations import CELESTIAL_RUINS_DLC_LOCATIONS, LOCATION_NAME_TO_ID
+from ..items import PERSISTENT_TRINKET_ITEMS
+from ..locations import CELESTIAL_RUINS_DLC_LOCATIONS, GEAR_SANITY_LOCATIONS, LOCATION_NAME_TO_ID
 from .bases import HoH2TestBase
 
 
@@ -97,6 +98,60 @@ class TestHoH2AllBaseBossesGoal(HoH2TestBase):
         self.assertFalse(self.can_reach_location("Side Mission: Spider Caves - Spider Queen"))
         self.collect_by_name(["Griffin Map Desk"])
         self.assertTrue(self.can_reach_location("Side Mission: Spider Caves - Spider Queen"))
+
+
+class TestHoH2GroupedBuildings(HoH2TestBase):
+    """Grouped construction mode unlocks all building tiers via Progressive Guild Hall."""
+
+    options: ClassVar[dict[str, Any]] = {
+        "building_unlock_mode": "grouped",
+        "include_building_upgrades": True,
+    }
+
+    def test_grouped_mode_uses_guild_hall_only(self) -> None:
+        pool_names = [item.name for item in self.multiworld.itempool]
+        self.assertEqual(pool_names.count("Progressive Guild Hall"), 5)
+        self.assertNotIn("Progressive Blacksmith", pool_names)
+        self.assertNotIn("General Store Unlock", pool_names)
+        self.assertFalse(self.can_reach_location("Build Blacksmith Tier 2"))
+        self.collect_by_name(["Progressive Guild Hall"])
+        self.assertTrue(self.can_reach_location("Build Blacksmith Tier 2"))
+
+
+class TestHoH2GearSanityAndPersistentTrinkets(HoH2TestBase):
+    """Gear sanity (slot x NG+0 rarity) and persistent trinkets capped by max rarity."""
+
+    options: ClassVar[dict[str, Any]] = {
+        "gear_sanity": True,
+        "persistent_trinket_max_rarity": "uncommon",
+        "persistent_trinket_count": 6,
+    }
+
+    def test_gear_sanity_24_slot_rarity_locations(self) -> None:
+        world_locs = set(self.world.multiworld.regions.location_cache[1].keys())
+        self.assertEqual(len(GEAR_SANITY_LOCATIONS), 24)
+        for loc_name in GEAR_SANITY_LOCATIONS:
+            self.assertIn(loc_name, world_locs)
+
+    def test_persistent_trinkets_respect_max_rarity(self) -> None:
+        trinket_items = [item for item in self.multiworld.itempool if item.name in PERSISTENT_TRINKET_ITEMS]
+        self.assertEqual(len(trinket_items), 6)
+        for item in trinket_items:
+            self.assertEqual(item.classification, ItemClassification.useful)
+            self.assertIn(item.name, {"Persistent Trinket (Common)", "Persistent Trinket (Uncommon)"})
+
+
+class TestHoH2PersistentTrinketsDisabled(HoH2TestBase):
+    """Persistent trinkets omitted when max rarity is set to none."""
+
+    options: ClassVar[dict[str, Any]] = {
+        "persistent_trinket_max_rarity": "none",
+        "persistent_trinket_count": 6,
+    }
+
+    def test_no_persistent_trinkets_when_max_rarity_none(self) -> None:
+        trinket_items = [item for item in self.multiworld.itempool if item.name in PERSISTENT_TRINKET_ITEMS]
+        self.assertEqual(len(trinket_items), 0)
 
 
 class TestHoH2ClientBridge(unittest.IsolatedAsyncioTestCase):
