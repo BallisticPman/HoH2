@@ -29,6 +29,7 @@ namespace HoH2Archipelago
 	array<string> g_pendingBuildings;
 	array<uint> g_persistentTrinketHashes;
 	array<int> g_pendingTrinketQualities;
+	array<uint> g_keptRunTrinketHashes;
 
 	bool HasSentCheck(int locId)
 	{
@@ -739,6 +740,7 @@ namespace HoH2Archipelago
 		{
 			g_lastDungeonZone = -1;
 			g_lastDungeonEquipCount = -1;
+			g_keptRunTrinketHashes.removeRange(0, g_keptRunTrinketHashes.length());
 			return;
 		}
 
@@ -746,7 +748,31 @@ namespace HoH2Archipelago
 		if (plr is null)
 			return;
 
-		// Replace non-persistent trinket drops from chests with Archipelago chest checks
+		int equipCount = 0;
+		if (plr.equipped !is null)
+			equipCount += int(plr.equipped.m_items.length());
+		if (plr.equipInventory !is null)
+			equipCount += int(plr.equipInventory.m_items.length());
+
+		// On entering a new zone, snapshot carried-over trinkets and equipment so
+		// loot from town or earlier acts never consumes checks in the new zone.
+		if (g_lastDungeonZone != zoneIdx || g_lastDungeonEquipCount < 0)
+		{
+			g_lastDungeonZone = zoneIdx;
+			g_lastDungeonEquipCount = equipCount;
+			if (plr.trinketInventory !is null)
+			{
+				for (uint i = 0; i < plr.trinketInventory.m_items.length(); i++)
+				{
+					auto t = plr.trinketInventory.m_items[i];
+					if (t !is null && g_keptRunTrinketHashes.find(t.m_idHash) < 0)
+						g_keptRunTrinketHashes.insertLast(t.m_idHash);
+				}
+			}
+			return;
+		}
+
+		// Replace newly acquired non-persistent trinket drops with Archipelago chest checks
 		if (g_includeChestChecks && plr.trinketInventory !is null)
 		{
 			array<Item::Trinket@> toReplace;
@@ -757,31 +783,20 @@ namespace HoH2Archipelago
 					continue;
 				if (g_persistentTrinketHashes.find(t.m_idHash) >= 0)
 					continue;
+				if (g_keptRunTrinketHashes.find(t.m_idHash) >= 0)
+					continue;
 				toReplace.insertLast(t);
 			}
 			for (uint i = 0; i < toReplace.length(); i++)
 			{
 				if (SendNextZoneCheck(LOC_CHEST_BASE, zoneIdx, g_chestChecksPerZone))
 					plr.trinketInventory.Remove(toReplace[i]);
-				else
-					break;
+				else if (g_keptRunTrinketHashes.find(toReplace[i].m_idHash) < 0)
+					g_keptRunTrinketHashes.insertLast(toReplace[i].m_idHash);
 			}
 		}
 
 		// Track floor shop / gear-choice vendor acquisitions per zone
-		int equipCount = 0;
-		if (plr.equipped !is null)
-			equipCount += int(plr.equipped.m_items.length());
-		if (plr.equipInventory !is null)
-			equipCount += int(plr.equipInventory.m_items.length());
-
-		if (g_lastDungeonZone != zoneIdx || g_lastDungeonEquipCount < 0)
-		{
-			g_lastDungeonZone = zoneIdx;
-			g_lastDungeonEquipCount = equipCount;
-			return;
-		}
-
 		if (g_includeShopChecks && equipCount > g_lastDungeonEquipCount)
 		{
 			int gained = equipCount - g_lastDungeonEquipCount;
