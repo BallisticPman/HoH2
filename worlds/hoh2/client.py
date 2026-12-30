@@ -62,6 +62,15 @@ def serialize_incoming_sval(payload: dict[str, Any]) -> str:
     )
     lines.append(f'  <int name="building_unlock_mode">{int(slot_data.get("building_unlock_mode", 0))}</int>')
     lines.append(f'  <bool name="gear_sanity">{"true" if slot_data.get("gear_sanity") else "false"}</bool>')
+    lines.append(
+        f'  <bool name="include_shop_checks">{"true" if slot_data.get("include_shop_checks", True) else "false"}</bool>'
+    )
+    lines.append(f'  <int name="shop_checks_per_zone">{int(slot_data.get("shop_checks_per_zone", 5))}</int>')
+    lines.append(
+        f'  <bool name="include_chest_checks">'
+        f'{"true" if slot_data.get("include_chest_checks", True) else "false"}</bool>'
+    )
+    lines.append(f'  <int name="chest_checks_per_zone">{int(slot_data.get("chest_checks_per_zone", 5))}</int>')
     lines.append('  <array name="items">')
     for entry in payload["items_received"]:
         lines.append("    <dict>")

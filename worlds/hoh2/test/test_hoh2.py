@@ -7,7 +7,13 @@ from BaseClasses import ItemClassification
 
 from ..client import HoH2Context, serialize_incoming_sval
 from ..items import PERSISTENT_TRINKET_ITEMS
-from ..locations import CELESTIAL_RUINS_DLC_LOCATIONS, GEAR_SANITY_LOCATIONS, LOCATION_NAME_TO_ID
+from ..locations import (
+    CELESTIAL_RUINS_DLC_LOCATIONS,
+    CHEST_CHECK_LOCATIONS,
+    GEAR_SANITY_LOCATIONS,
+    LOCATION_NAME_TO_ID,
+    SHOP_CHECK_LOCATIONS,
+)
 from .bases import HoH2TestBase
 
 
@@ -73,6 +79,8 @@ class TestHoH2MinimalOptions(HoH2TestBase):
         "include_celestial_ruins_dlc": False,
         "include_side_missions": False,
         "include_building_upgrades": False,
+        "include_shop_checks": False,
+        "include_chest_checks": False,
         "include_npc_rescues": False,
         "trap_chance": 25,
     }
@@ -157,19 +165,58 @@ class TestHoH2PersistentTrinketsDisabled(HoH2TestBase):
         self.assertEqual(len(trinket_items), 0)
 
 
+class TestHoH2ShopAndChestChecksMax(HoH2TestBase):
+    """Floor shop checks and dungeon chest checks scale up to 20 per zone (120 each)."""
+
+    options: ClassVar[dict[str, Any]] = {
+        "include_shop_checks": True,
+        "shop_checks_per_zone": 20,
+        "include_chest_checks": True,
+        "chest_checks_per_zone": 20,
+    }
+
+    def test_max_shop_and_chest_locations_created(self) -> None:
+        world_locs = set(self.world.multiworld.regions.location_cache[1].keys())
+        self.assertEqual(len(SHOP_CHECK_LOCATIONS), 120)
+        self.assertEqual(len(CHEST_CHECK_LOCATIONS), 120)
+        for loc_name in SHOP_CHECK_LOCATIONS:
+            self.assertIn(loc_name, world_locs)
+        for loc_name in CHEST_CHECK_LOCATIONS:
+            self.assertIn(loc_name, world_locs)
+
+    def test_zone_gating_on_shop_and_chest_checks(self) -> None:
+        self.assertTrue(self.can_reach_location("Act 1 Shop Item 1"))
+        self.assertTrue(self.can_reach_location("Act 1 Chest Drop 20"))
+        self.assertFalse(self.can_reach_location("Act 2 Shop Item 1"))
+        self.assertFalse(self.can_reach_location("Act 6 Chest Drop 1"))
+        self.collect_by_name(["Progressive Guild Hall", "Progressive Blacksmith"])
+        self.assertTrue(self.can_reach_location("Act 2 Shop Item 1"))
+        self.assertTrue(self.can_reach_location("Act 2 Chest Drop 20"))
+
+
 class TestHoH2ClientBridge(unittest.IsolatedAsyncioTestCase):
     def test_serialize_incoming_sval(self) -> None:
         sval = serialize_incoming_sval(
             {
                 "connected": True,
                 "death_link_seq": 2,
-                "slot_data": {"goal": 0, "ng_plus_goal": 1, "include_celestial_ruins_dlc": True},
+                "slot_data": {
+                    "goal": 0,
+                    "ng_plus_goal": 1,
+                    "include_celestial_ruins_dlc": True,
+                    "include_shop_checks": True,
+                    "shop_checks_per_zone": 12,
+                    "include_chest_checks": True,
+                    "chest_checks_per_zone": 8,
+                },
                 "items_received": [{"index": 0, "item_id": 260001}],
             }
         )
         self.assertIn('<bool name="connected">true</bool>', sval)
         self.assertIn('<int name="item_id">260001</int>', sval)
         self.assertIn('<bool name="include_celestial_ruins_dlc">true</bool>', sval)
+        self.assertIn('<int name="shop_checks_per_zone">12</int>', sval)
+        self.assertIn('<int name="chest_checks_per_zone">8</int>', sval)
 
     async def test_poll_outgoing_log_and_json(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

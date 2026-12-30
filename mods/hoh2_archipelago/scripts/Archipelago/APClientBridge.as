@@ -7,6 +7,10 @@ namespace HoH2Archipelago
 	bool g_dlcEnabled = false;
 	int g_buildingUnlockMode = BUILDING_MODE_UNGROUPED;
 	bool g_gearSanity = false;
+	bool g_includeShopChecks = true;
+	int g_shopChecksPerZone = 5;
+	bool g_includeChestChecks = true;
+	int g_chestChecksPerZone = 5;
 	int g_groupedConstructionTier = 0;
 	bool g_goalSent = false;
 	bool g_ignoringDeathLink = false;
@@ -17,6 +21,8 @@ namespace HoH2Archipelago
 	uint g_lastMissionHash = 0;
 	uint g_lastLevelIndex = 999;
 	int g_lastMissionState = -1;
+	int g_lastDungeonZone = -1;
+	int g_lastDungeonEquipCount = -1;
 
 	array<int> g_sentChecks;
 	array<uint> g_apGrantedFlags;
@@ -388,6 +394,10 @@ namespace HoH2Archipelago
 		g_dlcEnabled = GetParamBool(u, data, "include_celestial_ruins_dlc", false, false);
 		g_buildingUnlockMode = GetParamInt(u, data, "building_unlock_mode", false, BUILDING_MODE_UNGROUPED);
 		g_gearSanity = GetParamBool(u, data, "gear_sanity", false, false);
+		g_includeShopChecks = GetParamBool(u, data, "include_shop_checks", false, true);
+		g_shopChecksPerZone = GetParamInt(u, data, "shop_checks_per_zone", false, 5);
+		g_includeChestChecks = GetParamBool(u, data, "include_chest_checks", false, true);
+		g_chestChecksPerZone = GetParamInt(u, data, "chest_checks_per_zone", false, 5);
 
 		int dlSeq = GetParamInt(u, data, "death_link_seq", false, 0);
 		if (dlSeq < g_lastDeathLinkSeq)
@@ -671,6 +681,116 @@ namespace HoH2Archipelago
 		}
 	}
 
+	int GetCurrentDarkCitadelZone()
+	{
+		auto mm = MissionManager::g_module;
+		if (mm is null || mm.m_missionDefHash != HashString("dark_citadel"))
+			return -1;
+		auto def = MissionDef::Get(mm.m_missionDefHash);
+		if (def is null || mm.m_missionLevelIndex >= def.m_levels.length())
+			return -1;
+
+		uint lvlHash = def.m_levels[mm.m_missionLevelIndex].m_idHash;
+		if (lvlHash == HashString("forest_1") || lvlHash == HashString("forest_2")
+			|| lvlHash == HashString("cave_dark_1") || lvlHash == HashString("cave_dark_2")
+			|| lvlHash == HashString("cave_dark_boss"))
+			return 0;
+		if (lvlHash == HashString("forest_3") || lvlHash == HashString("temple_1")
+			|| lvlHash == HashString("crypt_1") || lvlHash == HashString("crypt_2")
+			|| lvlHash == HashString("crypt_boss"))
+			return 1;
+		if (lvlHash == HashString("dungeon_1") || lvlHash == HashString("dungeon_2")
+			|| lvlHash == HashString("dungeon_boss"))
+			return 2;
+		if (lvlHash == HashString("barracks_1") || lvlHash == HashString("barracks_2")
+			|| lvlHash == HashString("barracks_boss"))
+			return 3;
+		if (lvlHash == HashString("courts_1") || lvlHash == HashString("courts_2")
+			|| lvlHash == HashString("courts_boss"))
+			return 4;
+		if (lvlHash == HashString("dark_halls_1") || lvlHash == HashString("dark_halls_boss"))
+			return 5;
+		return -1;
+	}
+
+	bool SendNextZoneCheck(int baseId, int zoneIdx, int maxPerZone)
+	{
+		if (zoneIdx < 0 || zoneIdx >= 6)
+			return false;
+		int limit = maxPerZone;
+		if (limit > MAX_ZONE_CHECKS)
+			limit = MAX_ZONE_CHECKS;
+		for (int slot = 0; slot < limit; slot++)
+		{
+			int locId = baseId + (zoneIdx * MAX_ZONE_CHECKS) + slot;
+			if (!HasSentCheck(locId))
+			{
+				SendLocationCheck(locId);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	void ScanZoneShopAndChestChecks()
+	{
+		int zoneIdx = GetCurrentDarkCitadelZone();
+		if (zoneIdx < 0)
+		{
+			g_lastDungeonZone = -1;
+			g_lastDungeonEquipCount = -1;
+			return;
+		}
+
+		auto plr = GetLocalPlayerRecord();
+		if (plr is null)
+			return;
+
+		// Replace non-persistent trinket drops from chests with Archipelago chest checks
+		if (g_includeChestChecks && plr.trinketInventory !is null)
+		{
+			array<Item::Trinket@> toReplace;
+			for (uint i = 0; i < plr.trinketInventory.m_items.length(); i++)
+			{
+				auto t = plr.trinketInventory.m_items[i];
+				if (t is null)
+					continue;
+				if (g_persistentTrinketHashes.find(t.m_idHash) >= 0)
+					continue;
+				toReplace.insertLast(t);
+			}
+			for (uint i = 0; i < toReplace.length(); i++)
+			{
+				if (SendNextZoneCheck(LOC_CHEST_BASE, zoneIdx, g_chestChecksPerZone))
+					plr.trinketInventory.Remove(toReplace[i]);
+				else
+					break;
+			}
+		}
+
+		// Track floor shop / gear-choice vendor acquisitions per zone
+		int equipCount = 0;
+		if (plr.equipped !is null)
+			equipCount += int(plr.equipped.m_items.length());
+		if (plr.equipInventory !is null)
+			equipCount += int(plr.equipInventory.m_items.length());
+
+		if (g_lastDungeonZone != zoneIdx || g_lastDungeonEquipCount < 0)
+		{
+			g_lastDungeonZone = zoneIdx;
+			g_lastDungeonEquipCount = equipCount;
+			return;
+		}
+
+		if (g_includeShopChecks && equipCount > g_lastDungeonEquipCount)
+		{
+			int gained = equipCount - g_lastDungeonEquipCount;
+			for (int i = 0; i < gained; i++)
+				SendNextZoneCheck(LOC_SHOP_BASE, zoneIdx, g_shopChecksPerZone);
+		}
+		g_lastDungeonEquipCount = equipCount;
+	}
+
 	[Hook]
 	void GameModeStart(AGameplayGameMode@ gm, SValue@ save)
 	{
@@ -694,6 +814,7 @@ namespace HoH2Archipelago
 		PollIncomingBridge();
 		ProcessPendingBuildings();
 		EnsurePersistentTrinkets();
+		ScanZoneShopAndChestChecks();
 		ScanTownChecks();
 		ScanGearChecks();
 		ScanMissionProgress();

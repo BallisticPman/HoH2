@@ -71,6 +71,48 @@ class GearSanity(Toggle):
     display_name = "Gear Sanity"
 
 
+class IncludeShopChecks(DefaultOnToggle):
+    """
+    Add Archipelago checks to dungeon floor traders and gear-choice vendors in each
+    Dark Citadel zone/chapter (Acts 1-6).
+    """
+
+    display_name = "Include Floor Shop Checks"
+
+
+class ShopChecksPerZone(Range):
+    """
+    Number of floor trader / vendor Archipelago checks per Dark Citadel zone/chapter
+    (Acts 1-6) when Include Floor Shop Checks is enabled. Allowed values: 1-20.
+    """
+
+    display_name = "Shop Checks Per Zone"
+    range_start = 1
+    range_end = 20
+    default = 5
+
+
+class IncludeChestChecks(DefaultOnToggle):
+    """
+    Replace dungeon chest trinket drops with Archipelago item checks in each
+    Dark Citadel zone/chapter (Acts 1-6).
+    """
+
+    display_name = "Include Chest Checks"
+
+
+class ChestChecksPerZone(Range):
+    """
+    Number of dungeon chest Archipelago checks per Dark Citadel zone/chapter (Acts 1-6)
+    when Include Chest Checks is enabled. Allowed values: 1-20.
+    """
+
+    display_name = "Chest Checks Per Zone"
+    range_start = 1
+    range_end = 20
+    default = 5
+
+
 class PersistentTrinketMaxRarity(Choice):
     """
     Maximum rarity of persistent trinket items placed in the item pool.
@@ -138,6 +180,10 @@ class HoH2Options(PerGameCommonOptions):
     include_building_upgrades: IncludeBuildingUpgrades
     building_unlock_mode: BuildingUnlockMode
     gear_sanity: GearSanity
+    include_shop_checks: IncludeShopChecks
+    shop_checks_per_zone: ShopChecksPerZone
+    include_chest_checks: IncludeChestChecks
+    chest_checks_per_zone: ChestChecksPerZone
     persistent_trinket_max_rarity: PersistentTrinketMaxRarity
     persistent_trinket_count: PersistentTrinketCount
     include_npc_rescues: IncludeNpcRescues
@@ -157,6 +203,10 @@ option_groups = [
             IncludeBuildingUpgrades,
             BuildingUnlockMode,
             GearSanity,
+            IncludeShopChecks,
+            ShopChecksPerZone,
+            IncludeChestChecks,
+            ChestChecksPerZone,
             IncludeNpcRescues,
         ],
     ),
@@ -184,6 +234,10 @@ option_presets = {
         "include_building_upgrades": True,
         "building_unlock_mode": BuildingUnlockMode.option_ungrouped,
         "gear_sanity": False,
+        "include_shop_checks": True,
+        "shop_checks_per_zone": 5,
+        "include_chest_checks": True,
+        "chest_checks_per_zone": 5,
         "persistent_trinket_max_rarity": PersistentTrinketMaxRarity.option_rare,
         "persistent_trinket_count": 4,
         "include_npc_rescues": True,
@@ -197,6 +251,10 @@ option_presets = {
         "include_building_upgrades": True,
         "building_unlock_mode": BuildingUnlockMode.option_ungrouped,
         "gear_sanity": True,
+        "include_shop_checks": True,
+        "shop_checks_per_zone": 8,
+        "include_chest_checks": True,
+        "chest_checks_per_zone": 8,
         "persistent_trinket_max_rarity": PersistentTrinketMaxRarity.option_epic,
         "persistent_trinket_count": 6,
         "include_npc_rescues": True,
@@ -210,6 +268,10 @@ option_presets = {
         "include_building_upgrades": True,
         "building_unlock_mode": BuildingUnlockMode.option_grouped,
         "gear_sanity": True,
+        "include_shop_checks": True,
+        "shop_checks_per_zone": 5,
+        "include_chest_checks": True,
+        "chest_checks_per_zone": 5,
         "persistent_trinket_max_rarity": PersistentTrinketMaxRarity.option_rare,
         "persistent_trinket_count": 6,
         "include_npc_rescues": True,
@@ -223,6 +285,10 @@ option_presets = {
         "include_building_upgrades": False,
         "building_unlock_mode": BuildingUnlockMode.option_grouped,
         "gear_sanity": False,
+        "include_shop_checks": False,
+        "shop_checks_per_zone": 1,
+        "include_chest_checks": False,
+        "chest_checks_per_zone": 1,
         "persistent_trinket_max_rarity": PersistentTrinketMaxRarity.option_uncommon,
         "persistent_trinket_count": 2,
         "include_npc_rescues": True,

@@ -147,6 +147,12 @@ namespace HoH2Archipelago
 	const int LOC_GEAR_BACK_UNCOMMON     = 260523;
 	const int LOC_GEAR_BACK_RARE         = 260524;
 
+	// Floor Shop / Trader Checks (6 Dark Citadel zones x up to 20 items: 260600-260719)
+	const int LOC_SHOP_BASE              = 260600;
+	// Dungeon Chest Checks replacing trinket drops (6 Dark Citadel zones x up to 20 drops: 260800-260919)
+	const int LOC_CHEST_BASE             = 260800;
+	const int MAX_ZONE_CHECKS            = 20;
+
 	// Goal enum — must match worlds/hoh2/options.py
 	const int GOAL_AVATAR                = 0;
 	const int GOAL_ALL_BASE_BOSSES       = 1;

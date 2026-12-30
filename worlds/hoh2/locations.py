@@ -113,7 +113,38 @@ LOCATION_NAME_TO_ID: dict[str, int] = {
     "Gear: Back (Common)": BASE_LOCATION_ID + 522,
     "Gear: Back (Uncommon)": BASE_LOCATION_ID + 523,
     "Gear: Back (Rare)": BASE_LOCATION_ID + 524,
+    # Floor Shop / Trader Checks (6 Dark Citadel zones x up to 20 items each: 260600-260719)
+    **{
+        f"Act {zone} Shop Item {slot}": BASE_LOCATION_ID + 600 + ((zone - 1) * 20) + (slot - 1)
+        for zone in range(1, 7)
+        for slot in range(1, 21)
+    },
+    # Dungeon Chest Checks replacing trinket drops (6 Dark Citadel zones x up to 20 drops each: 260800-260919)
+    **{
+        f"Act {zone} Chest Drop {slot}": BASE_LOCATION_ID + 800 + ((zone - 1) * 20) + (slot - 1)
+        for zone in range(1, 7)
+        for slot in range(1, 21)
+    },
 }
+
+MAX_ZONE_CHECKS = 20
+
+ACT_REGION_NAMES: tuple[str, ...] = (
+    "Act 1 - Forest & Dark Caves",
+    "Act 2 - Temple & Crypt",
+    "Act 3 - Dungeon",
+    "Act 4 - Barracks",
+    "Act 5 - Courts",
+    "Act 6 - Dark Halls",
+)
+
+SHOP_CHECK_LOCATIONS: tuple[str, ...] = tuple(
+    f"Act {zone} Shop Item {slot}" for zone in range(1, 7) for slot in range(1, MAX_ZONE_CHECKS + 1)
+)
+
+CHEST_CHECK_LOCATIONS: tuple[str, ...] = tuple(
+    f"Act {zone} Chest Drop {slot}" for zone in range(1, 7) for slot in range(1, MAX_ZONE_CHECKS + 1)
+)
 
 CELESTIAL_RUINS_DLC_LOCATIONS: tuple[str, ...] = (
     "DLC: Trial of Valor - Spirit of Valor",
@@ -221,6 +252,8 @@ LOCATION_NAME_GROUPS: dict[str, set[str]] = {
     "Side Missions": set(SIDE_MISSION_LOCATIONS),
     "Celestial Ruins DLC": set(CELESTIAL_RUINS_DLC_LOCATIONS),
     "Gear Sanity": set(GEAR_SANITY_LOCATIONS),
+    "Floor Shops": set(SHOP_CHECK_LOCATIONS),
+    "Dungeon Chests": set(CHEST_CHECK_LOCATIONS),
 }
 
 
@@ -337,6 +370,19 @@ def create_regular_locations(world: HoH2World) -> None:
         act1.add_locations(get_location_names_with_ids(GEAR_SANITY_COMMON_LOCATIONS), HoH2Location)
         act2.add_locations(get_location_names_with_ids(GEAR_SANITY_UNCOMMON_LOCATIONS), HoH2Location)
         act3.add_locations(get_location_names_with_ids(GEAR_SANITY_RARE_LOCATIONS), HoH2Location)
+
+    act_regions = (act1, act2, act3, act4, act5, act6)
+    if world.options.include_shop_checks:
+        shop_count = int(world.options.shop_checks_per_zone)
+        for zone_idx, region in enumerate(act_regions, start=1):
+            zone_shop_locs = [f"Act {zone_idx} Shop Item {slot}" for slot in range(1, shop_count + 1)]
+            region.add_locations(get_location_names_with_ids(zone_shop_locs), HoH2Location)
+
+    if world.options.include_chest_checks:
+        chest_count = int(world.options.chest_checks_per_zone)
+        for zone_idx, region in enumerate(act_regions, start=1):
+            zone_chest_locs = [f"Act {zone_idx} Chest Drop {slot}" for slot in range(1, chest_count + 1)]
+            region.add_locations(get_location_names_with_ids(zone_chest_locs), HoH2Location)
 
     # Celestial Ruins DLC locations are always created; when DLC is disabled they are locked
     # to local filler items so they never hold progression, useful, or other players' items.

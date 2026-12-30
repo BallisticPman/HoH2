@@ -125,6 +125,44 @@ Heroes of Hammerwatch 2:
     'false': 50
     'true': 0
 
+  include_shop_checks:
+    # Add Archipelago checks to dungeon floor traders and gear-choice vendors in each
+    # Dark Citadel zone/chapter (Acts 1-6).
+    'false': 0
+    'true': 50
+
+  shop_checks_per_zone:
+    # Number of floor trader / vendor Archipelago checks per Dark Citadel zone/chapter
+    # (Acts 1-6) when Include Floor Shop Checks is enabled. Allowed values: 1-20.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 1
+    # Maximum value is 20
+    5: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-1-20: 0 # random value between 1 and 20
+
+  include_chest_checks:
+    # Replace dungeon chest trinket drops with Archipelago item checks in each
+    # Dark Citadel zone/chapter (Acts 1-6).
+    'false': 0
+    'true': 50
+
+  chest_checks_per_zone:
+    # Number of dungeon chest Archipelago checks per Dark Citadel zone/chapter (Acts 1-6)
+    # when Include Chest Checks is enabled. Allowed values: 1-20.
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 1
+    # Maximum value is 20
+    5: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-1-20: 0 # random value between 1 and 20
+
   include_npc_rescues:
     # Include dungeon NPC and hidden class rescues (Blacksmith, Dyer, Architect, Librarian, Enchanter,
     # Rogue, Warlock, Sorcerer) as locations.
