@@ -142,15 +142,17 @@ class TestHoH2ClientBridge(unittest.IsolatedAsyncioTestCase):
 
                 log_file = game_dir / "HWR2.exe.log"
                 log_file.write_text("[AP_CHECK] 260001\n[AP_GOAL]\n", encoding="utf-8")
+                ctx.death_link_seq = 2
                 checked, victory, _ = ctx.poll_outgoing_bridge()
                 self.assertEqual(checked, {260001})
                 self.assertTrue(victory)
 
-                # Switching to a different room/slot must not carry over previous checks or victory
+                # Switching to a different room/slot must not carry over previous checks, victory, or DeathLinks
                 ctx.seed_name = "seed-b"
                 ctx.on_package("Connected", {"slot": 2, "slot_data": {}})
                 checked_after, victory_after, _ = ctx.poll_outgoing_bridge()
                 self.assertEqual(checked_after, set())
                 self.assertFalse(victory_after)
+                self.assertEqual(ctx.death_link_seq, 0)
             finally:
                 ctx.keep_alive_task.cancel()

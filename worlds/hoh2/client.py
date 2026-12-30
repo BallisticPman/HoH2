@@ -141,6 +141,7 @@ class HoH2Context(CommonContext):
     def _reset_session_progress(self) -> None:
         self._local_checked.clear()
         self._local_victory = False
+        self.death_link_seq = 0
         if self.hoh2_dir is not None:
             log_file = self.hoh2_dir / "HWR2.exe.log"
             if log_file.exists():

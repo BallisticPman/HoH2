@@ -227,7 +227,7 @@ namespace HoH2Archipelago
 
 		int dlSeq = GetParamInt(u, data, "death_link_seq", false, 0);
 		if (dlSeq < g_lastDeathLinkSeq)
-			g_lastDeathLinkSeq = 0;
+			g_lastDeathLinkSeq = dlSeq;
 		if (dlSeq > g_lastDeathLinkSeq)
 		{
 			g_lastDeathLinkSeq = dlSeq;
