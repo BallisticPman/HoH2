@@ -28,11 +28,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Build hoh2.apworld and hoh2_archipelago.zip
+      - name: Build hoh2.apworld, hoh2_archipelago.zip, and hoh2.yaml
         run: |
           python - <<'EOF'
           import json
           import pathlib
+          import shutil
           import zipfile
 
           dist = pathlib.Path("dist")
@@ -66,8 +67,13 @@ jobs:
                   rel = pathlib.Path("hoh2_archipelago") / path.relative_to(mod_src)
                   zf.write(path, rel.as_posix())
 
+          # 3. Copy default player settings YAML
+          yaml_path = dist / "hoh2.yaml"
+          shutil.copyfile("worlds/hoh2/docs/hoh2.yaml", yaml_path)
+
           print(f"Built {apworld_path} ({apworld_path.stat().st_size} bytes)")
           print(f"Built {mod_zip_path} ({mod_zip_path.stat().st_size} bytes)")
+          print(f"Copied {yaml_path} ({yaml_path.stat().st_size} bytes)")
           EOF
 
       - name: Upload build artifacts
@@ -77,6 +83,7 @@ jobs:
           path: |
             dist/hoh2.apworld
             dist/hoh2_archipelago.zip
+            dist/hoh2.yaml
           retention-days: 90
 
   release:
@@ -98,9 +105,9 @@ jobs:
           TAG_NAME: ${{ github.ref_name }}
         run: |
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" dist/hoh2.apworld dist/hoh2_archipelago.zip --clobber
+            gh release upload "$TAG_NAME" dist/hoh2.apworld dist/hoh2_archipelago.zip dist/hoh2.yaml --clobber
           else
-            gh release create "$TAG_NAME" dist/hoh2.apworld dist/hoh2_archipelago.zip \
+            gh release create "$TAG_NAME" dist/hoh2.apworld dist/hoh2_archipelago.zip dist/hoh2.yaml \
               --title "Heroes of Hammerwatch 2 Archipelago $TAG_NAME" \
               --generate-notes
           fi
