@@ -24,10 +24,11 @@ namespace HoH2Archipelago
 
 	void SendLocationCheck(int locId)
 	{
-		if (HasSentCheck(locId))
-			return;
-		g_sentChecks.insertLast(locId);
-		print("[AP_CHECK] " + locId);
+		if (!HasSentCheck(locId))
+		{
+			g_sentChecks.insertLast(locId);
+			print("[AP_CHECK] " + locId);
+		}
 		EvaluateGoalCompletion();
 	}
 
