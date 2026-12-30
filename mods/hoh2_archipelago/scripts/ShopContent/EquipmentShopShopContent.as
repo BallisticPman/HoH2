@@ -12,7 +12,12 @@ class EquipmentShopShopContent : AShopContent
 	bool Buy(const string &in func, uint hash, IShopItem@ item) override
 	{
 		if (func == "ap_buy")
+		{
+			auto apItem = cast<APFloorShopItem>(item);
+			if (apItem !is null)
+				return HoH2Archipelago::ClaimFloorShopCheck(m_player, apItem.m_zoneIdx, apItem.m_slotNum);
 			return HoH2Archipelago::ClaimFloorShopCheck(m_player);
+		}
 		if (func != "buy")
 			return false;
 		

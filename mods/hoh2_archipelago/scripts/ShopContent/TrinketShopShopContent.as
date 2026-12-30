@@ -17,7 +17,11 @@ class TrinketShopShopContent : AShopContent
 			return false;
 		if (func == "ap_buy")
 		{
-			if (!HoH2Archipelago::ClaimFloorShopCheck(m_player))
+			auto apItem = cast<APFloorShopItem>(item);
+			bool claimed = (apItem !is null)
+				? HoH2Archipelago::ClaimFloorShopCheck(m_player, apItem.m_zoneIdx, apItem.m_slotNum)
+				: HoH2Archipelago::ClaimFloorShopCheck(m_player);
+			if (!claimed)
 				return false;
 			m_toBuy--;
 			if (m_toBuy <= 0)

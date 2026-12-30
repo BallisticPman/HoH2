@@ -778,18 +778,25 @@ namespace HoH2Archipelago
 		return (zoneIdx + 1) * 150 + (slotNum - 1) * 25;
 	}
 
-	bool ClaimFloorShopCheck(PlayerRecord@ plr)
+	bool ClaimFloorShopCheck(PlayerRecord@ plr, int zoneIdx = -1, int slotNum = 0)
 	{
 		if (!g_includeShopChecks)
 			return false;
-		int zoneIdx = GetCurrentDarkCitadelZone();
 		if (zoneIdx < 0)
+			zoneIdx = GetCurrentDarkCitadelZone();
+		if (zoneIdx < 0 || zoneIdx >= 6)
 			return false;
-		int slotNum = GetNextZoneCheckSlot(LOC_SHOP_BASE, zoneIdx, g_shopChecksPerZone);
+		int limit = g_shopChecksPerZone;
+		if (limit > MAX_ZONE_CHECKS)
+			limit = MAX_ZONE_CHECKS;
 		if (slotNum <= 0)
+			slotNum = GetNextZoneCheckSlot(LOC_SHOP_BASE, zoneIdx, limit);
+		if (slotNum <= 0 || slotNum > limit)
 			return false;
-		if (!SendNextZoneCheck(LOC_SHOP_BASE, zoneIdx, g_shopChecksPerZone))
+		int locId = LOC_SHOP_BASE + (zoneIdx * MAX_ZONE_CHECKS) + (slotNum - 1);
+		if (HasSentCheck(locId))
 			return false;
+		SendLocationCheck(locId);
 		if (plr !is null)
 			LootLog::PresentBuff(plr, "Archipelago", "Act " + (zoneIdx + 1) + " Shop Check #" + slotNum);
 		return true;
