@@ -21,15 +21,12 @@ namespace HoH2Archipelago
 	uint g_lastMissionHash = 0;
 	uint g_lastLevelIndex = 999;
 	int g_lastMissionState = -1;
-	int g_lastDungeonZone = -1;
-	int g_lastDungeonEquipCount = -1;
 
 	array<int> g_sentChecks;
 	array<uint> g_apGrantedFlags;
 	array<string> g_pendingBuildings;
 	array<uint> g_persistentTrinketHashes;
 	array<int> g_pendingTrinketQualities;
-	array<uint> g_keptRunTrinketHashes;
 
 	bool HasSentCheck(int locId)
 	{
@@ -733,77 +730,85 @@ namespace HoH2Archipelago
 		return false;
 	}
 
-	void ScanZoneShopAndChestChecks()
+	int GetRemainingZoneChecks(int baseId, int zoneIdx, int maxPerZone)
 	{
+		if (zoneIdx < 0 || zoneIdx >= 6 || maxPerZone <= 0)
+			return 0;
+		int limit = maxPerZone;
+		if (limit > MAX_ZONE_CHECKS)
+			limit = MAX_ZONE_CHECKS;
+		int remaining = 0;
+		for (int slot = 0; slot < limit; slot++)
+		{
+			int locId = baseId + (zoneIdx * MAX_ZONE_CHECKS) + slot;
+			if (!HasSentCheck(locId))
+				remaining++;
+		}
+		return remaining;
+	}
+
+	int GetNextZoneCheckSlot(int baseId, int zoneIdx, int maxPerZone)
+	{
+		if (zoneIdx < 0 || zoneIdx >= 6 || maxPerZone <= 0)
+			return 0;
+		int limit = maxPerZone;
+		if (limit > MAX_ZONE_CHECKS)
+			limit = MAX_ZONE_CHECKS;
+		for (int slot = 0; slot < limit; slot++)
+		{
+			int locId = baseId + (zoneIdx * MAX_ZONE_CHECKS) + slot;
+			if (!HasSentCheck(locId))
+				return slot + 1;
+		}
+		return 0;
+	}
+
+	int GetRemainingShopChecksInCurrentZone()
+	{
+		if (!g_includeShopChecks)
+			return 0;
 		int zoneIdx = GetCurrentDarkCitadelZone();
 		if (zoneIdx < 0)
-		{
-			g_lastDungeonZone = -1;
-			g_lastDungeonEquipCount = -1;
-			g_keptRunTrinketHashes.removeRange(0, g_keptRunTrinketHashes.length());
-			return;
-		}
+			return 0;
+		return GetRemainingZoneChecks(LOC_SHOP_BASE, zoneIdx, g_shopChecksPerZone);
+	}
 
-		auto plr = GetLocalPlayerRecord();
-		if (plr is null)
-			return;
+	int GetShopCheckPriceGold(int zoneIdx, int slotNum)
+	{
+		return (zoneIdx + 1) * 150 + (slotNum - 1) * 25;
+	}
 
-		int equipCount = 0;
-		if (plr.equipped !is null)
-			equipCount += int(plr.equipped.m_items.length());
-		if (plr.equipInventory !is null)
-			equipCount += int(plr.equipInventory.m_items.length());
+	bool ClaimFloorShopCheck(PlayerRecord@ plr)
+	{
+		if (!g_includeShopChecks)
+			return false;
+		int zoneIdx = GetCurrentDarkCitadelZone();
+		if (zoneIdx < 0)
+			return false;
+		int slotNum = GetNextZoneCheckSlot(LOC_SHOP_BASE, zoneIdx, g_shopChecksPerZone);
+		if (slotNum <= 0)
+			return false;
+		if (!SendNextZoneCheck(LOC_SHOP_BASE, zoneIdx, g_shopChecksPerZone))
+			return false;
+		if (plr !is null)
+			LootLog::PresentBuff(plr, "Archipelago", "Act " + (zoneIdx + 1) + " Shop Check #" + slotNum);
+		return true;
+	}
 
-		// On entering a new zone, snapshot carried-over trinkets and equipment so
-		// loot from town or earlier acts never consumes checks in the new zone.
-		if (g_lastDungeonZone != zoneIdx || g_lastDungeonEquipCount < 0)
-		{
-			g_lastDungeonZone = zoneIdx;
-			g_lastDungeonEquipCount = equipCount;
-			if (plr.trinketInventory !is null)
-			{
-				for (uint i = 0; i < plr.trinketInventory.m_items.length(); i++)
-				{
-					auto t = plr.trinketInventory.m_items[i];
-					if (t !is null && g_keptRunTrinketHashes.find(t.m_idHash) < 0)
-						g_keptRunTrinketHashes.insertLast(t.m_idHash);
-				}
-			}
-			return;
-		}
-
-		// Replace newly acquired non-persistent trinket drops with Archipelago chest checks
-		if (g_includeChestChecks && plr.trinketInventory !is null)
-		{
-			array<Item::Trinket@> toReplace;
-			for (uint i = 0; i < plr.trinketInventory.m_items.length(); i++)
-			{
-				auto t = plr.trinketInventory.m_items[i];
-				if (t is null)
-					continue;
-				if (g_persistentTrinketHashes.find(t.m_idHash) >= 0)
-					continue;
-				if (g_keptRunTrinketHashes.find(t.m_idHash) >= 0)
-					continue;
-				toReplace.insertLast(t);
-			}
-			for (uint i = 0; i < toReplace.length(); i++)
-			{
-				if (SendNextZoneCheck(LOC_CHEST_BASE, zoneIdx, g_chestChecksPerZone))
-					plr.trinketInventory.Remove(toReplace[i]);
-				else if (g_keptRunTrinketHashes.find(toReplace[i].m_idHash) < 0)
-					g_keptRunTrinketHashes.insertLast(toReplace[i].m_idHash);
-			}
-		}
-
-		// Track floor shop / gear-choice vendor acquisitions per zone
-		if (g_includeShopChecks && equipCount > g_lastDungeonEquipCount)
-		{
-			int gained = equipCount - g_lastDungeonEquipCount;
-			for (int i = 0; i < gained; i++)
-				SendNextZoneCheck(LOC_SHOP_BASE, zoneIdx, g_shopChecksPerZone);
-		}
-		g_lastDungeonEquipCount = equipCount;
+	bool TryInterceptChestTrinketDrop(PlayerRecord@ looter)
+	{
+		if (!g_includeChestChecks || looter is null || !looter.local)
+			return false;
+		int zoneIdx = GetCurrentDarkCitadelZone();
+		if (zoneIdx < 0)
+			return false;
+		int slotNum = GetNextZoneCheckSlot(LOC_CHEST_BASE, zoneIdx, g_chestChecksPerZone);
+		if (slotNum <= 0)
+			return false;
+		if (!SendNextZoneCheck(LOC_CHEST_BASE, zoneIdx, g_chestChecksPerZone))
+			return false;
+		LootLog::PresentBuff(looter, "Archipelago", "Act " + (zoneIdx + 1) + " Chest Check #" + slotNum);
+		return true;
 	}
 
 	[Hook]
@@ -829,7 +834,6 @@ namespace HoH2Archipelago
 		PollIncomingBridge();
 		ProcessPendingBuildings();
 		EnsurePersistentTrinkets();
-		ScanZoneShopAndChestChecks();
 		ScanTownChecks();
 		ScanGearChecks();
 		ScanMissionProgress();
