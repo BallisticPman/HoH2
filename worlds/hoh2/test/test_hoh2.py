@@ -130,3 +130,27 @@ class TestHoH2ClientBridge(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(death, "Fell to Totem Pole")
             finally:
                 ctx.keep_alive_task.cancel()
+
+    async def test_room_switch_clears_cached_progress(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            game_dir = Path(tmp)
+            ctx = HoH2Context(None, None)
+            try:
+                ctx.set_hoh2_dir(game_dir)
+                ctx.seed_name = "seed-a"
+                ctx.on_package("Connected", {"slot": 1, "slot_data": {}})
+
+                log_file = game_dir / "HWR2.exe.log"
+                log_file.write_text("[AP_CHECK] 260001\n[AP_GOAL]\n", encoding="utf-8")
+                checked, victory, _ = ctx.poll_outgoing_bridge()
+                self.assertEqual(checked, {260001})
+                self.assertTrue(victory)
+
+                # Switching to a different room/slot must not carry over previous checks or victory
+                ctx.seed_name = "seed-b"
+                ctx.on_package("Connected", {"slot": 2, "slot_data": {}})
+                checked_after, victory_after, _ = ctx.poll_outgoing_bridge()
+                self.assertEqual(checked_after, set())
+                self.assertFalse(victory_after)
+            finally:
+                ctx.keep_alive_task.cancel()

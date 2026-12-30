@@ -119,6 +119,7 @@ class HoH2Context(CommonContext):
         self._log_offset: int = 0
         self._local_checked: set[int] = set()
         self._local_victory: bool = False
+        self._session_key: tuple[str | None, int | None] | None = None
 
     def _resolve_bridge_dir(self) -> Path:
         if self.hoh2_dir is not None:
@@ -137,8 +138,23 @@ class HoH2Context(CommonContext):
         await self.get_username()
         await self.send_connect()
 
+    def _reset_session_progress(self) -> None:
+        self._local_checked.clear()
+        self._local_victory = False
+        if self.hoh2_dir is not None:
+            log_file = self.hoh2_dir / "HWR2.exe.log"
+            if log_file.exists():
+                try:
+                    self._log_offset = log_file.stat().st_size
+                except OSError:
+                    self._log_offset = 0
+
     def on_package(self, cmd: str, args: dict[str, Any]) -> None:
         if cmd == "Connected":
+            new_key = (self.seed_name, args.get("slot", self.slot))
+            if self._session_key is not None and new_key != self._session_key:
+                self._reset_session_progress()
+            self._session_key = new_key
             self.slot_data = args.get("slot_data", {})
             if self.slot_data.get("death_link"):
                 Utils.async_start(self.update_death_link(True))
