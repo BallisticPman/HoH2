@@ -252,7 +252,9 @@ class HoH2CommandProcessor(ClientCommandProcessor):
             self.output(f"Current HoH2 directory: {self.ctx.hoh2_dir or 'Not set'}")
             return True
         candidate = Path(path.strip().strip('"'))
-        if not candidate.exists():
+        if candidate.is_file():
+            candidate = candidate.parent
+        if not candidate.is_dir():
             self.output(f"Directory does not exist: {candidate}")
             return False
         self.ctx.set_hoh2_dir(candidate, manual=True)
@@ -283,8 +285,9 @@ class HoH2Context(CommonContext):
 
     def __init__(self, server_address: str | None, password: str | None) -> None:
         super().__init__(server_address, password)
+        env_dir = os.environ.get("HOH2_INSTALL_DIR")
         self.hoh2_dir: Path | None = detect_hoh2_directory()
-        self._manual_hoh2_dir: bool = bool(os.environ.get("HOH2_INSTALL_DIR")) and self.hoh2_dir is not None
+        self._manual_hoh2_dir: bool = bool(env_dir and Path(env_dir).is_dir())
         self.bridge_dir: Path = self._resolve_bridge_dir()
         self.slot_data: dict[str, Any] = {}
         self.syncing: bool = False
