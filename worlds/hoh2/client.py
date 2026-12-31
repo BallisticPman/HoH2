@@ -184,7 +184,7 @@ def detect_steam_library_hoh2_directory() -> Path | None:
             if candidate in seen:
                 continue
             seen.add(candidate)
-            if (candidate / "HWR2.exe").exists() or candidate.exists():
+            if (candidate / "HWR2.exe").is_file():
                 return candidate
     return None
 
