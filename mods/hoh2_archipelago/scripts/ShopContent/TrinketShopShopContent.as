@@ -184,5 +184,3 @@ class TrinketShopWindow : ShopWindow
 			extraInfoW.SetText(Resources::GetString(".npc.shop.trinket.left", {{ "num", cast<TrinketShopShopContent>(m_shopContent).m_toBuy }}));
 	}
 }
-
-Exit code: 0

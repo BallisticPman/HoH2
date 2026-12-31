@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import asyncio
+import ctypes
 import json
 import os
 import re
+import sys
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -35,12 +37,164 @@ LOG_GOAL_RE = re.compile(r"\[AP_GOAL\]")
 LOG_DEATH_RE = re.compile(r"\[AP_DEATH\]\s*(.*)")
 
 
+VDF_PATH_RE = re.compile(r'"path"\s+"([^"]+)"', re.IGNORECASE)
+HOH2_EXE_NAME = "hwr2.exe"
+HOH2_STEAM_SUBPATH = Path("steamapps") / "common" / "Heroes of Hammerwatch 2"
+
+
+def detect_running_hoh2_directory() -> Path | None:
+    """Scan running processes for HWR2.exe and return its installation directory."""
+    if sys.platform == "win32":
+        try:
+            from ctypes import wintypes
+
+            th32cs_snapprocess = 0x00000002
+            process_query_limited_information = 0x1000
+            invalid_handle_value = ctypes.c_void_p(-1).value
+
+            class PROCESSENTRY32W(ctypes.Structure):
+                _fields_: ClassVar[list[tuple[str, Any]]] = [
+                    ("dwSize", wintypes.DWORD),
+                    ("cntUsage", wintypes.DWORD),
+                    ("th32ProcessID", wintypes.DWORD),
+                    ("th32DefaultHeapID", ctypes.POINTER(ctypes.c_ulong)),
+                    ("th32ModuleID", wintypes.DWORD),
+                    ("cntThreads", wintypes.DWORD),
+                    ("th32ParentProcessID", wintypes.DWORD),
+                    ("pcPriClassBase", ctypes.c_long),
+                    ("dwFlags", wintypes.DWORD),
+                    ("szExeFile", wintypes.WCHAR * 260),
+                ]
+
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+            kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+            kernel32.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
+            kernel32.Process32FirstW.restype = wintypes.BOOL
+            kernel32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
+            kernel32.Process32NextW.restype = wintypes.BOOL
+            kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+            kernel32.OpenProcess.restype = wintypes.HANDLE
+            kernel32.QueryFullProcessImageNameW.argtypes = [
+                wintypes.HANDLE,
+                wintypes.DWORD,
+                wintypes.LPWSTR,
+                ctypes.POINTER(wintypes.DWORD),
+            ]
+            kernel32.QueryFullProcessImageNameW.restype = wintypes.BOOL
+            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+            kernel32.CloseHandle.restype = wintypes.BOOL
+
+            snapshot = kernel32.CreateToolhelp32Snapshot(th32cs_snapprocess, 0)
+            if not snapshot or snapshot == invalid_handle_value:
+                return None
+            try:
+                entry = PROCESSENTRY32W()
+                entry.dwSize = ctypes.sizeof(PROCESSENTRY32W)
+                if not kernel32.Process32FirstW(snapshot, ctypes.byref(entry)):
+                    return None
+                while True:
+                    if entry.szExeFile.lower() == HOH2_EXE_NAME:
+                        proc = kernel32.OpenProcess(process_query_limited_information, False, entry.th32ProcessID)
+                        if proc:
+                            try:
+                                buf_len = wintypes.DWORD(1024)
+                                buf = ctypes.create_unicode_buffer(buf_len.value)
+                                if kernel32.QueryFullProcessImageNameW(proc, 0, buf, ctypes.byref(buf_len)):
+                                    exe_path = Path(buf.value)
+                                    if exe_path.parent.exists():
+                                        return exe_path.parent
+                            finally:
+                                kernel32.CloseHandle(proc)
+                    if not kernel32.Process32NextW(snapshot, ctypes.byref(entry)):
+                        break
+            finally:
+                kernel32.CloseHandle(snapshot)
+        except Exception:
+            return None
+    elif sys.platform.startswith("linux"):
+        proc_root = Path("/proc")
+        if proc_root.exists():
+            for pid_dir in proc_root.iterdir():
+                if not pid_dir.name.isdigit():
+                    continue
+                try:
+                    cmdline = (pid_dir / "cmdline").read_bytes().decode("utf-8", errors="ignore")
+                except OSError:
+                    continue
+                for arg in cmdline.split("\x00"):
+                    if arg.lower().endswith(HOH2_EXE_NAME):
+                        exe_path = Path(arg.replace("\\", "/"))
+                        if exe_path.parent.exists():
+                            return exe_path.parent
+    return None
+
+
+def _get_steam_root_paths() -> list[Path]:
+    roots: list[Path] = []
+    if sys.platform == "win32":
+        try:
+            import winreg
+
+            reg_locations = (
+                (winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam", "SteamPath"),
+                (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath"),
+                (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Valve\Steam", "InstallPath"),
+            )
+            for hive, subkey, value_name in reg_locations:
+                try:
+                    with winreg.OpenKey(hive, subkey) as key:
+                        val, _ = winreg.QueryValueEx(key, value_name)
+                        if isinstance(val, str) and val:
+                            roots.append(Path(val))
+                except OSError:
+                    continue
+        except Exception:
+            pass
+        roots.extend([Path(r"C:\Program Files (x86)\Steam"), Path(r"C:\Program Files\Steam")])
+    else:
+        roots.extend([Path.home() / ".local/share/Steam", Path.home() / ".steam/steam"])
+    return roots
+
+
+def detect_steam_library_hoh2_directory() -> Path | None:
+    """Locate Heroes of Hammerwatch 2 across all Steam library folders."""
+    seen: set[Path] = set()
+    for steam_root in _get_steam_root_paths():
+        if not steam_root.exists():
+            continue
+        libraries: list[Path] = [steam_root]
+        vdf = steam_root / "steamapps" / "libraryfolders.vdf"
+        if vdf.exists():
+            try:
+                content = vdf.read_text(encoding="utf-8", errors="ignore")
+                for match in VDF_PATH_RE.finditer(content):
+                    lib_path = Path(match.group(1).replace("\\\\", "\\"))
+                    libraries.append(lib_path)
+            except OSError:
+                pass
+        for lib in libraries:
+            candidate = lib / HOH2_STEAM_SUBPATH
+            if candidate in seen:
+                continue
+            seen.add(candidate)
+            if (candidate / "HWR2.exe").exists() or candidate.exists():
+                return candidate
+    return None
+
+
 def detect_hoh2_directory() -> Path | None:
     env_dir = os.environ.get("HOH2_INSTALL_DIR")
     if env_dir:
         candidate = Path(env_dir)
         if candidate.exists():
             return candidate
+    running_dir = detect_running_hoh2_directory()
+    if running_dir is not None:
+        return running_dir
+    steam_dir = detect_steam_library_hoh2_directory()
+    if steam_dir is not None:
+        return steam_dir
     for candidate in DEFAULT_STEAM_PATHS:
         if candidate.exists():
             return candidate
@@ -132,6 +286,10 @@ class HoH2Context(CommonContext):
         self._local_checked: set[int] = set()
         self._local_victory: bool = False
         self._session_key: tuple[str | None, int | None] | None = None
+        if self.hoh2_dir is not None:
+            logger.info(f"Auto-detected Heroes of Hammerwatch 2 at: {self.hoh2_dir}")
+        else:
+            logger.info("Waiting for HWR2.exe to launch (will auto-attach when detected)...")
 
     def _resolve_bridge_dir(self) -> Path:
         if self.hoh2_dir is not None:
@@ -275,7 +433,18 @@ class HoH2Context(CommonContext):
 
 
 async def game_watcher(ctx: HoH2Context) -> None:
+    scan_counter = 0
     while not ctx.exit_event.is_set():
+        scan_counter += 1
+        if scan_counter >= 4:
+            scan_counter = 0
+            detected = detect_running_hoh2_directory()
+            if detected is None and ctx.hoh2_dir is None:
+                detected = detect_hoh2_directory()
+            if detected is not None and detected != ctx.hoh2_dir:
+                ctx.set_hoh2_dir(detected)
+                logger.info(f"Auto-attached to Heroes of Hammerwatch 2 at: {detected}")
+
         if ctx.server is not None and ctx.slot is not None:
             if ctx.syncing:
                 sync_msgs: list[dict[str, Any]] = [{"cmd": "Sync"}]

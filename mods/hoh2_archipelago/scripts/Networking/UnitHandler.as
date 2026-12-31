@@ -707,5 +707,3 @@ namespace UnitHandler
 	}
 
 }
-
-Exit code: 0
