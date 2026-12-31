@@ -255,7 +255,7 @@ class HoH2CommandProcessor(ClientCommandProcessor):
         if not candidate.exists():
             self.output(f"Directory does not exist: {candidate}")
             return False
-        self.ctx.set_hoh2_dir(candidate)
+        self.ctx.set_hoh2_dir(candidate, manual=True)
         self.output(f"HoH2 directory set to: {candidate}")
         return True
 
@@ -284,6 +284,7 @@ class HoH2Context(CommonContext):
     def __init__(self, server_address: str | None, password: str | None) -> None:
         super().__init__(server_address, password)
         self.hoh2_dir: Path | None = detect_hoh2_directory()
+        self._manual_hoh2_dir: bool = bool(os.environ.get("HOH2_INSTALL_DIR")) and self.hoh2_dir is not None
         self.bridge_dir: Path = self._resolve_bridge_dir()
         self.slot_data: dict[str, Any] = {}
         self.syncing: bool = False
@@ -302,7 +303,9 @@ class HoH2Context(CommonContext):
             return self.hoh2_dir / "mods" / "hoh2_archipelago" / "ap_bridge"
         return Path(Utils.user_path("hoh2_ap_bridge"))
 
-    def set_hoh2_dir(self, path: Path) -> None:
+    def set_hoh2_dir(self, path: Path, manual: bool = False) -> None:
+        if manual:
+            self._manual_hoh2_dir = True
         self.hoh2_dir = path
         self.bridge_dir = self._resolve_bridge_dir()
         self._log_offset = 0
@@ -444,12 +447,13 @@ async def game_watcher(ctx: HoH2Context) -> None:
         scan_counter += 1
         if scan_counter >= 4:
             scan_counter = 0
-            detected = detect_running_hoh2_directory()
-            if detected is None and ctx.hoh2_dir is None:
-                detected = detect_hoh2_directory()
-            if detected is not None and detected != ctx.hoh2_dir:
-                ctx.set_hoh2_dir(detected)
-                logger.info(f"Auto-attached to Heroes of Hammerwatch 2 at: {detected}")
+            if not ctx._manual_hoh2_dir:
+                detected = detect_running_hoh2_directory()
+                if detected is None and ctx.hoh2_dir is None:
+                    detected = detect_hoh2_directory()
+                if detected is not None and detected != ctx.hoh2_dir:
+                    ctx.set_hoh2_dir(detected)
+                    logger.info(f"Auto-attached to Heroes of Hammerwatch 2 at: {detected}")
 
         if ctx.server is not None and ctx.slot is not None:
             if ctx.syncing:
