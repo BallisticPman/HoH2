@@ -125,8 +125,14 @@ def detect_running_hoh2_directory() -> Path | None:
                 for arg in cmdline.split("\x00"):
                     if arg.lower().endswith(HOH2_EXE_NAME):
                         exe_path = Path(arg.replace("\\", "/"))
-                        if exe_path.parent.exists():
+                        if exe_path.is_absolute() and exe_path.is_file():
                             return exe_path.parent
+                        try:
+                            cwd = (pid_dir / "cwd").resolve()
+                            if (cwd / "HWR2.exe").is_file():
+                                return cwd
+                        except OSError:
+                            continue
     return None
 
 
