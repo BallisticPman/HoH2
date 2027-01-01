@@ -223,6 +223,7 @@ class TestHoH2ClientBridge(unittest.IsolatedAsyncioTestCase):
                     "chest_checks_per_zone": 8,
                 },
                 "items_received": [{"index": 0, "item_id": 260001}],
+                "feed_lines": ["\x1b[32mBrian\x1b[0m found \x1b[35mGuild Hall\x1b[0m"],
             }
         )
         self.assertIn('<bool name="connected">true</bool>', sval)
@@ -230,6 +231,8 @@ class TestHoH2ClientBridge(unittest.IsolatedAsyncioTestCase):
         self.assertIn('<bool name="include_celestial_ruins_dlc">true</bool>', sval)
         self.assertIn('<int name="shop_checks_per_zone">12</int>', sval)
         self.assertIn('<int name="chest_checks_per_zone">8</int>', sval)
+        self.assertIn('<string name="feed">Brian found Guild Hall</string>', sval)
+        self.assertNotIn("\x1b", sval)
 
     async def test_poll_outgoing_log_and_json(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

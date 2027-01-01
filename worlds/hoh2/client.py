@@ -256,7 +256,7 @@ def serialize_incoming_sval(payload: dict[str, Any]) -> str:
     lines.append(f'  <int name="damage_boost">{int(slot_data.get("damage_boost", 0))}</int>')
     lines.append(f'  <int name="health_boost">{int(slot_data.get("health_boost", 0))}</int>')
     lines.append(f'  <int name="attack_speed_boost">{int(slot_data.get("attack_speed_boost", 0))}</int>')
-    feed_joined = "|".join(payload.get("feed_lines", []))
+    feed_joined = "|".join(_sanitize_feed_line(line) for line in payload.get("feed_lines", []) if line.strip())
     lines.append(f'  <string name="feed">{html.escape(feed_joined, quote=True)}</string>')
     lines.append('  <array name="items">')
     for entry in payload["items_received"]:
@@ -296,8 +296,12 @@ AP_CVAR_KEYS: tuple[str, ...] = (
 )
 
 
+ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+
+
 def _sanitize_feed_line(text: str) -> str:
-    cleaned = re.sub(r"[\r\n\t|<>\"\\]+", " ", text).strip()
+    cleaned = ANSI_ESCAPE_RE.sub("", text)
+    cleaned = re.sub(r"[\x00-\x1f\x7f|<>\"\\]+", " ", cleaned).strip()
     cleaned = re.sub(r"\s+", " ", cleaned)
     return cleaned[:96]
 
