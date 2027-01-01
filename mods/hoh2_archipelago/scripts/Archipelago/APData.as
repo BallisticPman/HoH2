@@ -121,23 +121,18 @@ namespace HoH2Archipelago
 	const int LOC_DLC_TRIAL_BENEVOLENCE  = 260405;
 	const int LOC_DLC_UNLOCK_PRIEST      = 260406;
 
-	// Gear Sanity (8 equipment slots x 3 NG+0 rarities: Common, Uncommon, Rare)
-	const int LOC_GEAR_MAINHAND_COMMON   = 260501;
+	// Gear Sanity (non-starting Common slots: Head, Hands, Back + all 8 Uncommon & Rare slots = 19 checks)
 	const int LOC_GEAR_MAINHAND_UNCOMMON = 260502;
 	const int LOC_GEAR_MAINHAND_RARE     = 260503;
-	const int LOC_GEAR_OFFHAND_COMMON    = 260504;
 	const int LOC_GEAR_OFFHAND_UNCOMMON  = 260505;
 	const int LOC_GEAR_OFFHAND_RARE      = 260506;
-	const int LOC_GEAR_TWOHAND_COMMON    = 260507;
 	const int LOC_GEAR_TWOHAND_UNCOMMON  = 260508;
 	const int LOC_GEAR_TWOHAND_RARE      = 260509;
 	const int LOC_GEAR_HEAD_COMMON       = 260510;
 	const int LOC_GEAR_HEAD_UNCOMMON     = 260511;
 	const int LOC_GEAR_HEAD_RARE         = 260512;
-	const int LOC_GEAR_CHEST_COMMON      = 260513;
 	const int LOC_GEAR_CHEST_UNCOMMON    = 260514;
 	const int LOC_GEAR_CHEST_RARE        = 260515;
-	const int LOC_GEAR_FEET_COMMON       = 260516;
 	const int LOC_GEAR_FEET_UNCOMMON     = 260517;
 	const int LOC_GEAR_FEET_RARE         = 260518;
 	const int LOC_GEAR_HANDS_COMMON      = 260519;

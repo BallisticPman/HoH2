@@ -65,7 +65,8 @@ class BuildingUnlockMode(Choice):
 class GearSanity(Toggle):
     """
     Add one location check per equipment slot (Main Hand, Off Hand, Two-Handed, Head, Chest,
-    Feet, Hands, Back) for each NG+0 rarity (Common, Uncommon, Rare) — 24 checks total.
+    Feet, Hands, Back) for each NG+0 rarity (Common, Uncommon, Rare), excluding Common checks
+    for starting gear slots (Main Hand, Off Hand, Two-Handed, Chest, Feet) — 19 checks total.
     """
 
     display_name = "Gear Sanity"

@@ -138,11 +138,19 @@ class TestHoH2GearSanityAndPersistentTrinkets(HoH2TestBase):
         "persistent_trinket_count": 6,
     }
 
-    def test_gear_sanity_24_slot_rarity_locations(self) -> None:
+    def test_gear_sanity_19_slot_rarity_locations(self) -> None:
         world_locs = set(self.world.multiworld.regions.location_cache[1].keys())
-        self.assertEqual(len(GEAR_SANITY_LOCATIONS), 24)
+        self.assertEqual(len(GEAR_SANITY_LOCATIONS), 19)
         for loc_name in GEAR_SANITY_LOCATIONS:
             self.assertIn(loc_name, world_locs)
+        for starting_common in (
+            "Gear: Main Hand (Common)",
+            "Gear: Off Hand (Common)",
+            "Gear: Two-Handed (Common)",
+            "Gear: Chest (Common)",
+            "Gear: Feet (Common)",
+        ):
+            self.assertNotIn(starting_common, world_locs)
 
     def test_persistent_trinkets_respect_max_rarity(self) -> None:
         trinket_items = [item for item in self.multiworld.itempool if item.name in PERSISTENT_TRINKET_ITEMS]

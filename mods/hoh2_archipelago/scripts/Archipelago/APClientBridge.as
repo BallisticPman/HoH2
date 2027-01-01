@@ -629,34 +629,56 @@ namespace HoH2Archipelago
 		if (eq is null)
 			return;
 
-		int offset = -1;
 		Item::Quality q = eq.GetQuality();
-		if (q == Item::Quality::Common)
-			offset = 0;
-		else if (q == Item::Quality::Uncommon)
-			offset = 1;
-		else if (q == Item::Quality::Rare)
-			offset = 2;
-		else
-			return;
-
 		Equipment::Slot slot = eq.GetSlot();
-		if (slot == Equipment::Slot::MainHand)
-			SendLocationCheck(LOC_GEAR_MAINHAND_COMMON + offset);
-		else if (slot == Equipment::Slot::OffHand)
-			SendLocationCheck(LOC_GEAR_OFFHAND_COMMON + offset);
-		else if (slot == Equipment::Slot::TwoHanded)
-			SendLocationCheck(LOC_GEAR_TWOHAND_COMMON + offset);
-		else if (slot == Equipment::Slot::Head)
-			SendLocationCheck(LOC_GEAR_HEAD_COMMON + offset);
-		else if (slot == Equipment::Slot::Chest)
-			SendLocationCheck(LOC_GEAR_CHEST_COMMON + offset);
-		else if (slot == Equipment::Slot::Feet)
-			SendLocationCheck(LOC_GEAR_FEET_COMMON + offset);
-		else if (slot == Equipment::Slot::Hands)
-			SendLocationCheck(LOC_GEAR_HANDS_COMMON + offset);
-		else if (slot == Equipment::Slot::Back)
-			SendLocationCheck(LOC_GEAR_BACK_COMMON + offset);
+
+		if (q == Item::Quality::Common)
+		{
+			if (slot == Equipment::Slot::Head)
+				SendLocationCheck(LOC_GEAR_HEAD_COMMON);
+			else if (slot == Equipment::Slot::Hands)
+				SendLocationCheck(LOC_GEAR_HANDS_COMMON);
+			else if (slot == Equipment::Slot::Back)
+				SendLocationCheck(LOC_GEAR_BACK_COMMON);
+		}
+		else if (q == Item::Quality::Uncommon)
+		{
+			if (slot == Equipment::Slot::MainHand)
+				SendLocationCheck(LOC_GEAR_MAINHAND_UNCOMMON);
+			else if (slot == Equipment::Slot::OffHand)
+				SendLocationCheck(LOC_GEAR_OFFHAND_UNCOMMON);
+			else if (slot == Equipment::Slot::TwoHanded)
+				SendLocationCheck(LOC_GEAR_TWOHAND_UNCOMMON);
+			else if (slot == Equipment::Slot::Head)
+				SendLocationCheck(LOC_GEAR_HEAD_UNCOMMON);
+			else if (slot == Equipment::Slot::Chest)
+				SendLocationCheck(LOC_GEAR_CHEST_UNCOMMON);
+			else if (slot == Equipment::Slot::Feet)
+				SendLocationCheck(LOC_GEAR_FEET_UNCOMMON);
+			else if (slot == Equipment::Slot::Hands)
+				SendLocationCheck(LOC_GEAR_HANDS_UNCOMMON);
+			else if (slot == Equipment::Slot::Back)
+				SendLocationCheck(LOC_GEAR_BACK_UNCOMMON);
+		}
+		else if (q == Item::Quality::Rare)
+		{
+			if (slot == Equipment::Slot::MainHand)
+				SendLocationCheck(LOC_GEAR_MAINHAND_RARE);
+			else if (slot == Equipment::Slot::OffHand)
+				SendLocationCheck(LOC_GEAR_OFFHAND_RARE);
+			else if (slot == Equipment::Slot::TwoHanded)
+				SendLocationCheck(LOC_GEAR_TWOHAND_RARE);
+			else if (slot == Equipment::Slot::Head)
+				SendLocationCheck(LOC_GEAR_HEAD_RARE);
+			else if (slot == Equipment::Slot::Chest)
+				SendLocationCheck(LOC_GEAR_CHEST_RARE);
+			else if (slot == Equipment::Slot::Feet)
+				SendLocationCheck(LOC_GEAR_FEET_RARE);
+			else if (slot == Equipment::Slot::Hands)
+				SendLocationCheck(LOC_GEAR_HANDS_RARE);
+			else if (slot == Equipment::Slot::Back)
+				SendLocationCheck(LOC_GEAR_BACK_RARE);
+		}
 	}
 
 	void ScanGearChecks()

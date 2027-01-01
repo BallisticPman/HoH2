@@ -88,23 +88,18 @@ LOCATION_NAME_TO_ID: dict[str, int] = {
     "DLC: Trial of Avarice - Spirit of Avarice": BASE_LOCATION_ID + 404,
     "DLC: Trial of Benevolence - Spirit of Benevolence": BASE_LOCATION_ID + 405,
     "DLC: Unlock Priest Class": BASE_LOCATION_ID + 406,
-    # Gear Sanity (8 equipment slots x 3 NG+0 rarities: Common, Uncommon, Rare)
-    "Gear: Main Hand (Common)": BASE_LOCATION_ID + 501,
+    # Gear Sanity (non-starting Common slots: Head, Hands, Back + all 8 Uncommon & Rare slots = 19 checks)
     "Gear: Main Hand (Uncommon)": BASE_LOCATION_ID + 502,
     "Gear: Main Hand (Rare)": BASE_LOCATION_ID + 503,
-    "Gear: Off Hand (Common)": BASE_LOCATION_ID + 504,
     "Gear: Off Hand (Uncommon)": BASE_LOCATION_ID + 505,
     "Gear: Off Hand (Rare)": BASE_LOCATION_ID + 506,
-    "Gear: Two-Handed (Common)": BASE_LOCATION_ID + 507,
     "Gear: Two-Handed (Uncommon)": BASE_LOCATION_ID + 508,
     "Gear: Two-Handed (Rare)": BASE_LOCATION_ID + 509,
     "Gear: Head (Common)": BASE_LOCATION_ID + 510,
     "Gear: Head (Uncommon)": BASE_LOCATION_ID + 511,
     "Gear: Head (Rare)": BASE_LOCATION_ID + 512,
-    "Gear: Chest (Common)": BASE_LOCATION_ID + 513,
     "Gear: Chest (Uncommon)": BASE_LOCATION_ID + 514,
     "Gear: Chest (Rare)": BASE_LOCATION_ID + 515,
-    "Gear: Feet (Common)": BASE_LOCATION_ID + 516,
     "Gear: Feet (Uncommon)": BASE_LOCATION_ID + 517,
     "Gear: Feet (Rare)": BASE_LOCATION_ID + 518,
     "Gear: Hands (Common)": BASE_LOCATION_ID + 519,
@@ -190,13 +185,10 @@ SIDE_MISSION_LOCATIONS: tuple[str, ...] = (
     "Side Mission: Ghostly Crypt - Wraith",
 )
 
+# Characters start with Common gear in Main Hand, Off Hand, Two-Handed, Chest, and Feet,
+# so Common gear-sanity checks only cover non-starting slots (Head, Hands, Back).
 GEAR_SANITY_COMMON_LOCATIONS: tuple[str, ...] = (
-    "Gear: Main Hand (Common)",
-    "Gear: Off Hand (Common)",
-    "Gear: Two-Handed (Common)",
     "Gear: Head (Common)",
-    "Gear: Chest (Common)",
-    "Gear: Feet (Common)",
     "Gear: Hands (Common)",
     "Gear: Back (Common)",
 )
