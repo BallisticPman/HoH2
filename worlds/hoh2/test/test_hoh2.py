@@ -269,3 +269,43 @@ class TestHoH2ClientBridge(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(ctx.death_link_seq, 0)
             finally:
                 ctx.keep_alive_task.cancel()
+
+    def test_cvar_serialization_and_cfg_update(self) -> None:
+        from ..client import serialize_incoming_cvars, update_hoh2_cfg
+
+        payload = {
+            "connected": True,
+            "death_link_seq": 3,
+            "slot_data": {
+                "goal": 1,
+                "ng_plus_goal": 2,
+                "include_celestial_ruins_dlc": True,
+                "building_unlock_mode": 1,
+                "gear_sanity": True,
+                "include_shop_checks": True,
+                "shop_checks_per_zone": 8,
+                "include_chest_checks": True,
+                "chest_checks_per_zone": 6,
+            },
+            "items_received": [
+                {"index": 0, "item_id": 260001},
+                {"index": 1, "item_id": 260201},
+            ],
+        }
+        cvars = serialize_incoming_cvars(payload)
+        self.assertEqual(cvars["ap_connected"], "true")
+        self.assertEqual(cvars["ap_goal"], "1")
+        self.assertEqual(cvars["ap_items"], "0:260001,1:260201")
+        self.assertEqual(cvars["ap_shop_checks_per_zone"], "8")
+        self.assertEqual(cvars["ap_chest_checks_per_zone"], "6")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "HWR2.exe.cfg"
+            cfg.write_text("v_fps_limit 250\nap_goal 0\nsnd_volume 0.3\n", encoding="utf-8")
+            update_hoh2_cfg(cfg, cvars)
+            lines = cfg.read_text(encoding="utf-8").splitlines()
+            self.assertIn("v_fps_limit 250", lines)
+            self.assertIn("snd_volume 0.3", lines)
+            self.assertIn("ap_goal 1", lines)
+            self.assertIn("ap_items 0:260001,1:260201", lines)
+            self.assertEqual(sum(1 for line in lines if line.startswith("ap_goal ")), 1)

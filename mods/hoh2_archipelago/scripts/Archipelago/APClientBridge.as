@@ -380,24 +380,91 @@ namespace HoH2Archipelago
 		}
 	}
 
-	void PollIncomingBridge()
+	bool g_cvarsRegistered = false;
+
+	void EnsureCvarsRegistered()
+	{
+		if (g_cvarsRegistered)
+			return;
+		g_cvarsRegistered = true;
+
+		if (!VarExists("ap_connected")) AddVar("ap_connected", false);
+		if (!VarExists("ap_goal")) AddVar("ap_goal", GOAL_AVATAR);
+		if (!VarExists("ap_ng_plus_goal")) AddVar("ap_ng_plus_goal", 0);
+		if (!VarExists("ap_dlc_enabled")) AddVar("ap_dlc_enabled", false);
+		if (!VarExists("ap_building_mode")) AddVar("ap_building_mode", BUILDING_MODE_UNGROUPED);
+		if (!VarExists("ap_gear_sanity")) AddVar("ap_gear_sanity", false);
+		if (!VarExists("ap_shop_checks")) AddVar("ap_shop_checks", false);
+		if (!VarExists("ap_shop_checks_per_zone")) AddVar("ap_shop_checks_per_zone", 0);
+		if (!VarExists("ap_chest_checks")) AddVar("ap_chest_checks", false);
+		if (!VarExists("ap_chest_checks_per_zone")) AddVar("ap_chest_checks_per_zone", 0);
+		if (!VarExists("ap_death_link_seq")) AddVar("ap_death_link_seq", 0);
+		if (!VarExists("ap_items")) AddVar("ap_items", "");
+	}
+
+	void SyncSvalBridgeToCvars()
 	{
 		SValue@ data = Resources::GetSValue("ap_bridge/ap_incoming.sval");
 		if (data is null)
 			return;
 
 		UnitPtr u;
-		g_goalType = GetParamInt(u, data, "goal", false, GOAL_AVATAR);
-		g_ngPlusGoal = GetParamInt(u, data, "ng_plus_goal", false, 0);
-		g_dlcEnabled = GetParamBool(u, data, "include_celestial_ruins_dlc", false, false);
-		g_buildingUnlockMode = GetParamInt(u, data, "building_unlock_mode", false, BUILDING_MODE_UNGROUPED);
-		g_gearSanity = GetParamBool(u, data, "gear_sanity", false, false);
-		g_includeShopChecks = GetParamBool(u, data, "include_shop_checks", false, false);
-		g_shopChecksPerZone = GetParamInt(u, data, "shop_checks_per_zone", false, 0);
-		g_includeChestChecks = GetParamBool(u, data, "include_chest_checks", false, false);
-		g_chestChecksPerZone = GetParamInt(u, data, "chest_checks_per_zone", false, 0);
+		if (!GetParamBool(u, data, "connected", false, false))
+			return;
 
-		int dlSeq = GetParamInt(u, data, "death_link_seq", false, 0);
+		SetVar("ap_connected", true);
+		SetVar("ap_goal", GetParamInt(u, data, "goal", false, GOAL_AVATAR));
+		SetVar("ap_ng_plus_goal", GetParamInt(u, data, "ng_plus_goal", false, 0));
+		SetVar("ap_dlc_enabled", GetParamBool(u, data, "include_celestial_ruins_dlc", false, false));
+		SetVar("ap_building_mode", GetParamInt(u, data, "building_unlock_mode", false, BUILDING_MODE_UNGROUPED));
+		SetVar("ap_gear_sanity", GetParamBool(u, data, "gear_sanity", false, false));
+		SetVar("ap_shop_checks", GetParamBool(u, data, "include_shop_checks", false, false));
+		SetVar("ap_shop_checks_per_zone", GetParamInt(u, data, "shop_checks_per_zone", false, 0));
+		SetVar("ap_chest_checks", GetParamBool(u, data, "include_chest_checks", false, false));
+		SetVar("ap_chest_checks_per_zone", GetParamInt(u, data, "chest_checks_per_zone", false, 0));
+		SetVar("ap_death_link_seq", GetParamInt(u, data, "death_link_seq", false, 0));
+
+		auto arr = GetParamArray(u, data, "items", false);
+		if (arr is null)
+			return;
+
+		string csv = "";
+		for (uint i = 0; i < arr.length(); i++)
+		{
+			SValue@ entry = arr[i];
+			if (entry is null)
+				continue;
+			int idx = GetParamInt(u, entry, "index", false, -1);
+			int itemId = GetParamInt(u, entry, "item_id", false, 0);
+			if (idx >= 0 && itemId > 0)
+			{
+				if (csv.length() > 0)
+					csv += ",";
+				csv += "" + idx + ":" + itemId;
+			}
+		}
+		SetVar("ap_items", csv);
+	}
+
+	void PollIncomingBridge()
+	{
+		EnsureCvarsRegistered();
+		SyncSvalBridgeToCvars();
+
+		if (!GetVarBool("ap_connected"))
+			return;
+
+		g_goalType = GetVarInt("ap_goal");
+		g_ngPlusGoal = GetVarInt("ap_ng_plus_goal");
+		g_dlcEnabled = GetVarBool("ap_dlc_enabled");
+		g_buildingUnlockMode = GetVarInt("ap_building_mode");
+		g_gearSanity = GetVarBool("ap_gear_sanity");
+		g_includeShopChecks = GetVarBool("ap_shop_checks");
+		g_shopChecksPerZone = GetVarInt("ap_shop_checks_per_zone");
+		g_includeChestChecks = GetVarBool("ap_chest_checks");
+		g_chestChecksPerZone = GetVarInt("ap_chest_checks_per_zone");
+
+		int dlSeq = GetVarInt("ap_death_link_seq");
 		if (dlSeq < g_lastDeathLinkSeq)
 			g_lastDeathLinkSeq = dlSeq;
 		if (dlSeq > g_lastDeathLinkSeq)
@@ -412,17 +479,18 @@ namespace HoH2Archipelago
 			}
 		}
 
-		auto arr = GetParamArray(u, data, "items", false);
-		if (arr is null)
+		string itemsCsv = GetVarString("ap_items");
+		if (itemsCsv.length() == 0 || itemsCsv == "\"\"" || itemsCsv == "none")
 			return;
 
-		for (uint i = 0; i < arr.length(); i++)
+		array<string>@ pairs = itemsCsv.split(",");
+		for (uint i = 0; i < pairs.length(); i++)
 		{
-			SValue@ entry = arr[i];
-			if (entry is null)
+			array<string>@ parts = pairs[i].split(":");
+			if (parts.length() != 2)
 				continue;
-			int idx = GetParamInt(u, entry, "index", false, -1);
-			int itemId = GetParamInt(u, entry, "item_id", false, 0);
+			int idx = parseInt(parts[0]);
+			int itemId = parseInt(parts[1]);
 			if (idx > g_lastProcessedItemIndex && itemId > 0)
 			{
 				ApplyReceivedItem(itemId);

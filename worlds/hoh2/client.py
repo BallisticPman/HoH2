@@ -243,6 +243,63 @@ def serialize_incoming_sval(payload: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+AP_CVAR_KEYS: tuple[str, ...] = (
+    "ap_connected",
+    "ap_goal",
+    "ap_ng_plus_goal",
+    "ap_dlc_enabled",
+    "ap_building_mode",
+    "ap_gear_sanity",
+    "ap_shop_checks",
+    "ap_shop_checks_per_zone",
+    "ap_chest_checks",
+    "ap_chest_checks_per_zone",
+    "ap_death_link_seq",
+    "ap_items",
+)
+
+
+def serialize_incoming_cvars(payload: dict[str, Any]) -> dict[str, str]:
+    """Serialize incoming AP state to HoH2 cvar key/value pairs for HWR2.exe.cfg."""
+    slot_data = payload.get("slot_data", {})
+    items_csv = ",".join(
+        f'{int(entry["index"])}:{int(entry["item_id"])}'
+        for entry in payload.get("items_received", [])
+    )
+    return {
+        "ap_connected": "true" if payload.get("connected") else "false",
+        "ap_goal": str(int(slot_data.get("goal", 0))),
+        "ap_ng_plus_goal": str(int(slot_data.get("ng_plus_goal", 0))),
+        "ap_dlc_enabled": "true" if slot_data.get("include_celestial_ruins_dlc") else "false",
+        "ap_building_mode": str(int(slot_data.get("building_unlock_mode", 0))),
+        "ap_gear_sanity": "true" if slot_data.get("gear_sanity") else "false",
+        "ap_shop_checks": "true" if slot_data.get("include_shop_checks", False) else "false",
+        "ap_shop_checks_per_zone": str(int(slot_data.get("shop_checks_per_zone", 0))),
+        "ap_chest_checks": "true" if slot_data.get("include_chest_checks", False) else "false",
+        "ap_chest_checks_per_zone": str(int(slot_data.get("chest_checks_per_zone", 0))),
+        "ap_death_link_seq": str(int(payload.get("death_link_seq", 0))),
+        "ap_items": items_csv if items_csv else "none",
+    }
+
+
+def update_hoh2_cfg(cfg_path: Path, cvars: dict[str, str]) -> None:
+    """Update only ap_* cvar entries in HWR2.exe.cfg while preserving all user settings."""
+    managed = set(AP_CVAR_KEYS)
+    preserved_lines: list[str] = []
+    if cfg_path.exists():
+        for line in cfg_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+            stripped = line.strip()
+            key = stripped.split(None, 1)[0] if stripped else ""
+            if key in managed:
+                continue
+            preserved_lines.append(line)
+
+    out_lines = preserved_lines + [f"{key} {cvars[key]}" for key in AP_CVAR_KEYS if key in cvars]
+    tmp_path = cfg_path.with_suffix(cfg_path.suffix + ".ap.tmp")
+    tmp_path.write_text("\n".join(out_lines) + "\n", encoding="utf-8")
+    tmp_path.replace(cfg_path)
+
+
 class HoH2CommandProcessor(ClientCommandProcessor):
     ctx: HoH2Context
 
@@ -303,7 +360,9 @@ class HoH2Context(CommonContext):
 
     def _resolve_bridge_dir(self) -> Path:
         if self.hoh2_dir is not None:
-            return self.hoh2_dir / "mods" / "hoh2_archipelago" / "ap_bridge"
+            unpacked_mod_dir = self.hoh2_dir / "mods" / "hoh2_archipelago"
+            if (unpacked_mod_dir / "info.xml").is_file():
+                return unpacked_mod_dir / "ap_bridge"
         return Path(Utils.user_path("hoh2_ap_bridge"))
 
     def set_hoh2_dir(self, path: Path, manual: bool = False) -> None:
@@ -383,6 +442,9 @@ class HoH2Context(CommonContext):
             sval_dest = self.bridge_dir / "ap_incoming.sval"
             sval_tmp.write_text(serialize_incoming_sval(payload), encoding="utf-8")
             sval_tmp.replace(sval_dest)
+
+            if self.hoh2_dir is not None:
+                update_hoh2_cfg(self.hoh2_dir / "HWR2.exe.cfg", serialize_incoming_cvars(payload))
         except OSError as exc:
             logger.warning(f"Failed to write HoH2 bridge state: {exc}")
 
