@@ -276,32 +276,34 @@ namespace HoH2Archipelago
 
 	void ApplyPotionUpgrade(PlayerRecord@ plr, const string &in upgradeId, int maxLevel)
 	{
-		int targetLvl = 0;
+		int count = 0;
 		if (upgradeId == "potion-charges")
 		{
 			if (g_apPotionChargesLevel < maxLevel) g_apPotionChargesLevel++;
-			targetLvl = g_apPotionChargesLevel;
+			count = g_apPotionChargesLevel;
 		}
 		else if (upgradeId == "potion-healing")
 		{
 			if (g_apPotionHealingLevel < maxLevel) g_apPotionHealingLevel++;
-			targetLvl = g_apPotionHealingLevel;
+			count = g_apPotionHealingLevel;
 		}
 		else if (upgradeId == "potion-mana")
 		{
 			if (g_apPotionManaLevel < maxLevel) g_apPotionManaLevel++;
-			targetLvl = g_apPotionManaLevel;
+			count = g_apPotionManaLevel;
 		}
-		if (plr is null)
+		if (plr is null || count <= 0)
 			return;
+		// HoH2 shop upgrade steps are 0-based (-1 = unpurchased, 0 = Tier 1, maxLevel-1 = max tier)
+		int targetStep = count - 1;
 		uint shopHash = HashString("apothecary");
 		uint upgrHash = HashString(upgradeId);
 		int cur = plr.GetShopUpgradeLevel(shopHash, upgrHash);
-		if (targetLvl > cur)
+		if (targetStep > cur)
 		{
-			plr.SetShopUpgradeLevel(shopHash, upgrHash, targetLvl);
+			plr.SetShopUpgradeLevel(shopHash, upgrHash, targetStep);
 			plr.RefreshModifiers();
-			LootLog::PresentBuff(plr, "Archipelago", "Potion Upgrade (" + upgradeId + " Lv " + targetLvl + ")");
+			LootLog::PresentBuff(plr, "Archipelago", "Potion Upgrade (" + upgradeId + " Lv " + count + ")");
 		}
 	}
 
@@ -317,27 +319,30 @@ namespace HoH2Archipelago
 		if (g_apPotionChargesLevel > 0)
 		{
 			uint h = HashString("potion-charges");
-			if (plr.GetShopUpgradeLevel(shopHash, h) < g_apPotionChargesLevel)
+			int targetStep = g_apPotionChargesLevel - 1;
+			if (plr.GetShopUpgradeLevel(shopHash, h) < targetStep)
 			{
-				plr.SetShopUpgradeLevel(shopHash, h, g_apPotionChargesLevel);
+				plr.SetShopUpgradeLevel(shopHash, h, targetStep);
 				updated = true;
 			}
 		}
 		if (g_apPotionHealingLevel > 0)
 		{
 			uint h = HashString("potion-healing");
-			if (plr.GetShopUpgradeLevel(shopHash, h) < g_apPotionHealingLevel)
+			int targetStep = g_apPotionHealingLevel - 1;
+			if (plr.GetShopUpgradeLevel(shopHash, h) < targetStep)
 			{
-				plr.SetShopUpgradeLevel(shopHash, h, g_apPotionHealingLevel);
+				plr.SetShopUpgradeLevel(shopHash, h, targetStep);
 				updated = true;
 			}
 		}
 		if (g_apPotionManaLevel > 0)
 		{
 			uint h = HashString("potion-mana");
-			if (plr.GetShopUpgradeLevel(shopHash, h) < g_apPotionManaLevel)
+			int targetStep = g_apPotionManaLevel - 1;
+			if (plr.GetShopUpgradeLevel(shopHash, h) < targetStep)
 			{
-				plr.SetShopUpgradeLevel(shopHash, h, g_apPotionManaLevel);
+				plr.SetShopUpgradeLevel(shopHash, h, targetStep);
 				updated = true;
 			}
 		}
