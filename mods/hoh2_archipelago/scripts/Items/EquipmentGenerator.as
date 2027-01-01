@@ -159,7 +159,7 @@ namespace Equipment
 			
 			if (items.length() > 0)
 			{
-				if (HoH2Archipelago::g_gearSanity && randf() < 0.80f)
+				if (HoH2Archipelago::g_gearSanity && player.local && randf() < 0.80f)
 				{
 					array<Item@> unsent;
 					for (uint uIdx = 0; uIdx < items.length(); uIdx++)
