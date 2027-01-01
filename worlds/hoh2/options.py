@@ -149,6 +149,106 @@ class IncludeNpcRescues(DefaultOnToggle):
     display_name = "Include NPC Rescues"
 
 
+class SkipIntro(Toggle):
+    """
+    Skip the town intro mission so a new profile starts directly in town with intro flags set.
+    Excludes the Rescue Townsfolk (Intro) location check.
+    """
+
+    display_name = "Skip Intro"
+
+
+class IncludeAccomplishments(DefaultOnToggle):
+    """
+    Add HoH2 Guild Hall accomplishment milestones (kills, damage, shrines, wells, trinkets,
+    buildings, etc.) as Archipelago location checks.
+    """
+
+    display_name = "Include Accomplishments"
+
+
+class ShufflePotionUpgrades(Toggle):
+    """
+    Shuffle Apothecary potion upgrades (Potion Charges, Potion Healing, Potion Mana) into the
+    item pool and replace the Apothecary shop entries with Archipelago location checks.
+    """
+
+    display_name = "Shuffle Potion Upgrades"
+
+
+class IncludeLevelChecks(DefaultOnToggle):
+    """
+    Add generic character level checks from Level 2 up to Level 20 (+5 levels per Target NG+ Tier).
+    """
+
+    display_name = "Include Character Level Checks"
+
+
+class AutoBuildBuildings(Toggle):
+    """
+    Automatically construct and upgrade town buildings as soon as their Archipelago unlock items
+    are received. When disabled, building items unlock construction in town and grant bonus
+    materials directly to town storage instead.
+    """
+
+    display_name = "Auto-Build Received Buildings"
+
+
+class MoveSpeedBoost(Range):
+    """
+    Percentage increase to player movement speed (e.g. 25 = +25% movement speed).
+    """
+
+    display_name = "Movement Speed Boost (%)"
+    range_start = 0
+    range_end = 200
+    default = 25
+
+
+class DashRechargeBoost(Range):
+    """
+    Percentage increase to dash recharge rate (e.g. 40 = +40% faster dash recharge).
+    """
+
+    display_name = "Dash Recharge Rate Boost (%)"
+    range_start = 0
+    range_end = 200
+    default = 40
+
+
+class DamageBoost(Range):
+    """
+    Percentage increase to player damage dealt (e.g. 30 = +30% damage).
+    """
+
+    display_name = "Damage Boost (%)"
+    range_start = 0
+    range_end = 200
+    default = 30
+
+
+class HealthBoost(Range):
+    """
+    Percentage increase to player maximum health (e.g. 30 = +30% max health).
+    """
+
+    display_name = "Health Boost (%)"
+    range_start = 0
+    range_end = 200
+    default = 30
+
+
+class AttackSpeedBoost(Range):
+    """
+    Percentage increase to player attack speed and cast speed (e.g. 25 = +25% attack speed).
+    """
+
+    display_name = "Attack Speed Boost (%)"
+    range_start = 0
+    range_end = 200
+    default = 25
+
+
 class NgPlusGoal(Range):
     """
     Target New Game+ tier required when defeating the Avatar for goal completion.
@@ -176,19 +276,29 @@ class TrapChance(Range):
 @dataclass
 class HoH2Options(PerGameCommonOptions):
     goal: Goal
+    skip_intro: SkipIntro
     include_celestial_ruins_dlc: IncludeCelestialRuinsDLC
     include_side_missions: IncludeSideMissions
     include_building_upgrades: IncludeBuildingUpgrades
     building_unlock_mode: BuildingUnlockMode
+    auto_build_buildings: AutoBuildBuildings
     gear_sanity: GearSanity
     include_shop_checks: IncludeShopChecks
     shop_checks_per_zone: ShopChecksPerZone
     include_chest_checks: IncludeChestChecks
     chest_checks_per_zone: ChestChecksPerZone
+    include_accomplishments: IncludeAccomplishments
+    shuffle_potion_upgrades: ShufflePotionUpgrades
+    include_level_checks: IncludeLevelChecks
     persistent_trinket_max_rarity: PersistentTrinketMaxRarity
     persistent_trinket_count: PersistentTrinketCount
     include_npc_rescues: IncludeNpcRescues
     ng_plus_goal: NgPlusGoal
+    move_speed_boost: MoveSpeedBoost
+    dash_recharge_boost: DashRechargeBoost
+    damage_boost: DamageBoost
+    health_boost: HealthBoost
+    attack_speed_boost: AttackSpeedBoost
     trap_chance: TrapChance
     death_link: DeathLink
 
@@ -199,16 +309,31 @@ option_groups = [
         [
             Goal,
             NgPlusGoal,
+            SkipIntro,
             IncludeCelestialRuinsDLC,
             IncludeSideMissions,
             IncludeBuildingUpgrades,
             BuildingUnlockMode,
+            AutoBuildBuildings,
             GearSanity,
             IncludeShopChecks,
             ShopChecksPerZone,
             IncludeChestChecks,
             ChestChecksPerZone,
+            IncludeAccomplishments,
+            ShufflePotionUpgrades,
+            IncludeLevelChecks,
             IncludeNpcRescues,
+        ],
+    ),
+    OptionGroup(
+        "Gameplay & Stat Boosts",
+        [
+            MoveSpeedBoost,
+            DashRechargeBoost,
+            DamageBoost,
+            HealthBoost,
+            AttackSpeedBoost,
         ],
     ),
     OptionGroup(

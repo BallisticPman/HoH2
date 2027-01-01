@@ -106,7 +106,7 @@ class EquipmentShopShopContent : AShopContent
 		array<IShopItem@> ret;
 		for (uint i = 0; i < m_eqipmentChoices.length(); i++)
 			ret.insertLast(EquipmentSellerShopContentItem(this, m_eqipmentChoices[i], i, ShopCost(MaterialType::Gold, int(m_eqipmentChoices[i].GetPrice() * priceRate))));
-		AppendAPFloorShopItems(ret, 3, false);
+		AppendAPFloorShopItems(ret, 5, false);
 		return ret;
 	}
 

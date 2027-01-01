@@ -43,6 +43,10 @@ ITEM_NAME_TO_ID: dict[str, int] = {
     "Persistent Trinket (Uncommon)": BASE_ITEM_ID + 112,
     "Persistent Trinket (Rare)": BASE_ITEM_ID + 113,
     "Persistent Trinket (Epic)": BASE_ITEM_ID + 114,
+    # Useful — Shuffled Apothecary Potion Upgrades
+    "Progressive Potion Charges": BASE_ITEM_ID + 115,
+    "Progressive Potion Healing": BASE_ITEM_ID + 116,
+    "Progressive Potion Mana": BASE_ITEM_ID + 117,
     # Filler — Resources & XP
     "Gold Pouch": BASE_ITEM_ID + 201,
     "Wood Bundle": BASE_ITEM_ID + 202,
@@ -109,6 +113,9 @@ DEFAULT_ITEM_CLASSIFICATIONS: dict[str, ItemClassification] = {
     "Persistent Trinket (Uncommon)": ItemClassification.useful,
     "Persistent Trinket (Rare)": ItemClassification.useful,
     "Persistent Trinket (Epic)": ItemClassification.useful,
+    "Progressive Potion Charges": ItemClassification.useful,
+    "Progressive Potion Healing": ItemClassification.useful,
+    "Progressive Potion Mana": ItemClassification.useful,
     "Gold Pouch": ItemClassification.filler,
     "Wood Bundle": ItemClassification.filler,
     "Stone Bundle": ItemClassification.filler,
@@ -154,6 +161,11 @@ ITEM_NAME_GROUPS: dict[str, set[str]] = {
     },
     "Resources": set(FILLER_ITEMS),
     "Persistent Trinkets": set(PERSISTENT_TRINKET_ITEMS),
+    "Potion Upgrades": {
+        "Progressive Potion Charges",
+        "Progressive Potion Healing",
+        "Progressive Potion Mana",
+    },
     "Traps": set(TRAP_ITEMS),
 }
 
@@ -184,12 +196,17 @@ def create_item_with_correct_classification(world: HoH2World, name: str) -> HoH2
         "Hunters Cabin Unlock",
         "Tavern Unlock",
         "Trading Post Unlock",
-        "Apothecary Unlock",
         "Architect Unlock",
         "Library Unlock",
         "Tailor Unlock",
         "Enchanter Unlock",
     }:
+        classification = ItemClassification.useful
+    elif (
+        not world.options.include_building_upgrades
+        and not world.options.shuffle_potion_upgrades
+        and name == "Apothecary Unlock"
+    ):
         classification = ItemClassification.useful
     return HoH2Item(name, classification, ITEM_NAME_TO_ID[name], world.player)
 
@@ -227,6 +244,14 @@ def create_all_items(world: HoH2World) -> None:
         itempool.append(world.create_item("Library Unlock"))
         itempool.append(world.create_item("Tailor Unlock"))
         itempool.append(world.create_item("Enchanter Unlock"))
+
+    # Shuffled Apothecary potion upgrades
+    if world.options.shuffle_potion_upgrades:
+        if not grouped_buildings and not world.options.include_building_upgrades:
+            itempool.append(world.create_item("Apothecary Unlock"))
+        itempool.extend(world.create_item("Progressive Potion Charges") for _ in range(4))
+        itempool.extend(world.create_item("Progressive Potion Healing") for _ in range(5))
+        itempool.extend(world.create_item("Progressive Potion Mana") for _ in range(5))
 
     # Side mission unlock
     if world.options.include_side_missions:

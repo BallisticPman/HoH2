@@ -32,6 +32,9 @@ namespace HoH2Archipelago
 	const int ITEM_PERSISTENT_TRINKET_UNCOMMON = 260112;
 	const int ITEM_PERSISTENT_TRINKET_RARE     = 260113;
 	const int ITEM_PERSISTENT_TRINKET_EPIC     = 260114;
+	const int ITEM_PROG_POTION_CHARGES         = 260115;
+	const int ITEM_PROG_POTION_HEALING         = 260116;
+	const int ITEM_PROG_POTION_MANA            = 260117;
 
 	const int ITEM_GOLD_POUCH            = 260201;
 	const int ITEM_WOOD_BUNDLE           = 260202;
@@ -147,6 +150,13 @@ namespace HoH2Archipelago
 	// Dungeon Chest Checks replacing trinket drops (6 Dark Citadel zones x up to 20 drops: 260800-260919)
 	const int LOC_CHEST_BASE             = 260800;
 	const int MAX_ZONE_CHECKS            = 20;
+
+	// Accomplishments (261000-261019)
+	const int LOC_ACCOMPLISHMENT_BASE    = 261000;
+	// Generic Character Levels (Levels 2-35: 261100-261133)
+	const int LOC_LEVEL_BASE             = 261100;
+	// Shuffled Apothecary Potion Upgrades (14 checks: 261200-261213)
+	const int LOC_APOTHECARY_BASE        = 261200;
 
 	// Goal enum — must match worlds/hoh2/options.py
 	const int GOAL_AVATAR                = 0;

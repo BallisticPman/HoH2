@@ -8,6 +8,8 @@ from BaseClasses import ItemClassification
 from ..client import HoH2Context, serialize_incoming_sval
 from ..items import PERSISTENT_TRINKET_ITEMS
 from ..locations import (
+    ACCOMPLISHMENT_LOCATIONS,
+    APOTHECARY_POTION_LOCATIONS,
     CELESTIAL_RUINS_DLC_LOCATIONS,
     CHEST_CHECK_LOCATIONS,
     GEAR_SANITY_LOCATIONS,
@@ -81,6 +83,9 @@ class TestHoH2MinimalOptions(HoH2TestBase):
         "include_building_upgrades": False,
         "include_shop_checks": False,
         "include_chest_checks": False,
+        "include_accomplishments": False,
+        "shuffle_potion_upgrades": False,
+        "include_level_checks": False,
         "include_npc_rescues": False,
         "trap_chance": 25,
     }
@@ -309,3 +314,55 @@ class TestHoH2ClientBridge(unittest.IsolatedAsyncioTestCase):
             self.assertIn("ap_goal 1", lines)
             self.assertIn("ap_items 0:260001,1:260201", lines)
             self.assertEqual(sum(1 for line in lines if line.startswith("ap_goal ")), 1)
+
+
+class TestHoH2PlaytestEnhancements(HoH2TestBase):
+    """Skip intro, accomplishments, shuffled potion upgrades, NG+ level checks, and stat boosts."""
+
+    options: ClassVar[dict[str, Any]] = {
+        "skip_intro": True,
+        "include_accomplishments": True,
+        "shuffle_potion_upgrades": True,
+        "include_level_checks": True,
+        "ng_plus_goal": 2,
+        "auto_build_buildings": True,
+        "move_speed_boost": 25,
+        "dash_recharge_boost": 40,
+        "damage_boost": 30,
+        "health_boost": 30,
+        "attack_speed_boost": 25,
+    }
+
+    def test_skip_intro_excludes_intro_location(self) -> None:
+        world_locs = set(self.world.multiworld.regions.location_cache[1].keys())
+        self.assertNotIn("Rescue Townsfolk (Intro)", world_locs)
+
+    def test_accomplishments_and_level_checks_and_potions(self) -> None:
+        world_locs = set(self.world.multiworld.regions.location_cache[1].keys())
+        for loc_name in ACCOMPLISHMENT_LOCATIONS:
+            self.assertIn(loc_name, world_locs)
+        for loc_name in APOTHECARY_POTION_LOCATIONS:
+            self.assertIn(loc_name, world_locs)
+        # ng_plus_goal=2 => levels 2..30 inclusive (29 checks), level 31 excluded
+        for lvl in range(2, 31):
+            self.assertIn(f"Character Level {lvl}", world_locs)
+        self.assertNotIn("Character Level 31", world_locs)
+
+        pool_names = [item.name for item in self.multiworld.itempool]
+        self.assertEqual(pool_names.count("Progressive Potion Charges"), 4)
+        self.assertEqual(pool_names.count("Progressive Potion Healing"), 5)
+        self.assertEqual(pool_names.count("Progressive Potion Mana"), 5)
+
+        self.assertFalse(self.can_reach_location("Apothecary: Potion Charges 1"))
+        self.collect_by_name(["Apothecary Unlock"])
+        self.assertTrue(self.can_reach_location("Apothecary: Potion Charges 1"))
+
+    def test_slot_data_contains_stat_boosts_and_toggles(self) -> None:
+        slot_data = self.world.fill_slot_data()
+        self.assertEqual(slot_data["skip_intro"], 1)
+        self.assertEqual(slot_data["auto_build_buildings"], 1)
+        self.assertEqual(slot_data["move_speed_boost"], 25)
+        self.assertEqual(slot_data["dash_recharge_boost"], 40)
+        self.assertEqual(slot_data["damage_boost"], 30)
+        self.assertEqual(slot_data["health_boost"], 30)
+        self.assertEqual(slot_data["attack_speed_boost"], 25)

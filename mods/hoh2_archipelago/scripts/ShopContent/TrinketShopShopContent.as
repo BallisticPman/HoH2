@@ -77,7 +77,7 @@ class TrinketShopShopContent : AShopContent
 		
 		for (uint i = 0; i < m_trinketChoices.length(); i++)
 			ret.insertLast(TrinketShopShopContentItem(this, m_trinketChoices[i], i, priceRate));
-		AppendAPFloorShopItems(ret, m_toBuy, false);
+		AppendAPFloorShopItems(ret, max(m_toBuy, 4), false);
 		return ret;
 	}
 

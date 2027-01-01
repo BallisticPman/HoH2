@@ -91,6 +91,12 @@ Heroes of Hammerwatch 2:
     random-high: 0 # random value weighted towards higher values
     random-range-0-3: 0 # random value between 0 and 3
 
+  skip_intro:
+    # Skip the town intro mission so a new profile starts directly in town with intro flags set.
+    # Excludes the Rescue Townsfolk (Intro) location check.
+    'false': 50
+    'true': 0
+
   include_celestial_ruins_dlc:
     # Enable Celestial Ruins DLC progression (Priest class and the five Spirit Trials).
     # When disabled, Celestial Ruins DLC locations are filled exclusively with local filler items
@@ -118,6 +124,13 @@ Heroes of Hammerwatch 2:
     #   tiers; each Progressive Guild Hall received builds/upgrades every building belonging to that tier.
     ungrouped: 50
     grouped: 0
+
+  auto_build_buildings:
+    # Automatically construct and upgrade town buildings as soon as their Archipelago unlock items
+    # are received. When disabled, building items unlock construction in town and grant bonus
+    # materials directly to town storage instead.
+    'false': 50
+    'true': 0
 
   gear_sanity:
     # Add one location check per equipment slot (Main Hand, Off Hand, Two-Handed, Head, Chest,
@@ -164,11 +177,91 @@ Heroes of Hammerwatch 2:
     random-high: 0 # random value weighted towards higher values
     random-range-1-20: 0 # random value between 1 and 20
 
+  include_accomplishments:
+    # Add HoH2 Guild Hall accomplishment milestones (kills, damage, shrines, wells, trinkets,
+    # buildings, etc.) as Archipelago location checks.
+    'false': 0
+    'true': 50
+
+  shuffle_potion_upgrades:
+    # Shuffle Apothecary potion upgrades (Potion Charges, Potion Healing, Potion Mana) into the
+    # item pool and replace the Apothecary shop entries with Archipelago location checks.
+    'false': 50
+    'true': 0
+
+  include_level_checks:
+    # Add generic character level checks from Level 2 up to Level 20 (+5 levels per Target NG+ Tier).
+    'false': 0
+    'true': 50
+
   include_npc_rescues:
     # Include dungeon NPC and hidden class rescues (Blacksmith, Dyer, Architect, Librarian, Enchanter,
     # Rogue, Warlock, Sorcerer) as locations.
     'false': 0
     'true': 50
+
+  ##########################
+  # Gameplay & Stat Boosts #
+  ##########################
+  move_speed_boost:
+    # Percentage increase to player movement speed (e.g. 25 = +25% movement speed).
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 200
+    25: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-200: 0 # random value between 0 and 200
+
+  dash_recharge_boost:
+    # Percentage increase to dash recharge rate (e.g. 40 = +40% faster dash recharge).
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 200
+    40: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-200: 0 # random value between 0 and 200
+
+  damage_boost:
+    # Percentage increase to player damage dealt (e.g. 30 = +30% damage).
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 200
+    30: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-200: 0 # random value between 0 and 200
+
+  health_boost:
+    # Percentage increase to player maximum health (e.g. 30 = +30% max health).
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 200
+    30: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-200: 0 # random value between 0 and 200
+
+  attack_speed_boost:
+    # Percentage increase to player attack speed and cast speed (e.g. 25 = +25% attack speed).
+    #
+    # You can define additional values between the minimum and maximum values.
+    # Minimum value is 0
+    # Maximum value is 200
+    25: 50
+    random: 0
+    random-low: 0 # random value weighted towards lower values
+    random-high: 0 # random value weighted towards higher values
+    random-range-0-200: 0 # random value between 0 and 200
 
   ######################
   # Rewards & Trinkets #

@@ -6,14 +6,28 @@ namespace HoH2Archipelago
 	int g_ngPlusGoal = 0;
 	bool g_dlcEnabled = false;
 	int g_buildingUnlockMode = BUILDING_MODE_UNGROUPED;
+	bool g_autoBuildBuildings = false;
+	bool g_skipIntro = false;
 	bool g_gearSanity = false;
 	bool g_includeShopChecks = false;
 	int g_shopChecksPerZone = 0;
 	bool g_includeChestChecks = false;
 	int g_chestChecksPerZone = 0;
+	bool g_includeAccomplishments = false;
+	bool g_shufflePotionUpgrades = false;
+	bool g_includeLevelChecks = false;
+	int g_boostMoveSpeed = 0;
+	int g_boostDashRecharge = 0;
+	int g_boostDamage = 0;
+	int g_boostHealth = 0;
+	int g_boostAttackSpeed = 0;
+	int g_highestActReached = -1;
 	int g_groupedConstructionTier = 0;
 	bool g_goalSent = false;
 	bool g_ignoringDeathLink = false;
+	uint g_lastTrinketCount = 0;
+	string g_lastFeedRaw = "";
+	array<string> g_feedLines;
 
 	int g_pollTimerMs = 0;
 	const int POLL_INTERVAL_MS = 1000;
@@ -116,12 +130,24 @@ namespace HoH2Archipelago
 
 	void GrantBuildingOrUpgrade(TownRecord@ town, const string &in buildingId)
 	{
-		if (!TryBuildOrUpgradeBuilding(town, buildingId))
-			g_pendingBuildings.insertLast(buildingId);
+		if (g_autoBuildBuildings)
+		{
+			if (!TryBuildOrUpgradeBuilding(town, buildingId))
+				g_pendingBuildings.insertLast(buildingId);
+		}
+		else if (town !is null)
+		{
+			// Unlock mode: send bonus materials directly to town so the player can build at their own pace
+			town.GiveMaterial(MaterialType::Wood, 60);
+			town.GiveMaterial(MaterialType::Stone, 40);
+			town.GiveMaterial(MaterialType::Gold, 250);
+		}
 	}
 
 	void ProcessPendingBuildings()
 	{
+		if (!g_autoBuildBuildings)
+			return;
 		auto town = g_myTownRecord;
 		if (town is null || g_pendingBuildings.length() == 0)
 			return;
@@ -197,8 +223,13 @@ namespace HoH2Archipelago
 			return;
 		if (g_persistentTrinketHashes.find(trinket.m_idHash) < 0)
 			g_persistentTrinketHashes.insertLast(trinket.m_idHash);
-		if (!plr.trinketInventory.HasItem(trinket.m_idHash))
+		if (!plr.trinketInventory.HasItem(trinket))
+		{
+			trinket.m_seen = true;
 			plr.trinketInventory.Add(trinket);
+			LootLog::PresentTrinket(plr, trinket);
+			plr.RefreshModifiers();
+		}
 	}
 
 	void EnsurePersistentTrinkets()
@@ -215,15 +246,46 @@ namespace HoH2Archipelago
 				GrantPersistentTrinket(plr, Item::Quality(pending[i]));
 		}
 
+		bool addedAny = false;
 		for (uint i = 0; i < g_persistentTrinketHashes.length(); i++)
 		{
 			uint tHash = g_persistentTrinketHashes[i];
-			if (!plr.trinketInventory.HasItem(tHash))
+			auto trinket = Item::Trinket::Get(tHash);
+			if (trinket !is null && !plr.trinketInventory.HasItem(trinket))
 			{
-				auto trinket = Item::Trinket::Get(tHash);
-				if (trinket !is null)
-					plr.trinketInventory.Add(trinket);
+				trinket.m_seen = true;
+				plr.trinketInventory.Add(trinket);
+				addedAny = true;
 			}
+		}
+		if (addedAny)
+			plr.RefreshModifiers();
+		g_lastTrinketCount = plr.trinketInventory.m_items.length();
+	}
+
+	void GiveTownMaterialDirect(TownRecord@ town, PlayerRecord@ plr, MaterialType matType, int amount)
+	{
+		if (town !is null)
+			town.GiveMaterial(matType, amount);
+		else if (plr !is null)
+			plr.GiveMaterial(matType, amount, true);
+	}
+
+	void ApplyPotionUpgrade(PlayerRecord@ plr, const string &in upgradeId, int maxLevel)
+	{
+		if (plr is null)
+			return;
+		uint shopHash = HashString("apothecary");
+		uint upgrHash = HashString(upgradeId);
+		int cur = plr.GetShopUpgradeLevel(shopHash, upgrHash);
+		int nextLvl = cur + 1;
+		if (nextLvl > maxLevel)
+			nextLvl = maxLevel;
+		if (nextLvl > cur)
+		{
+			plr.SetShopUpgradeLevel(shopHash, upgrHash, nextLvl);
+			plr.RefreshModifiers();
+			LootLog::PresentBuff(plr, "Archipelago", "Potion Upgrade (" + upgradeId + " Lv " + nextLvl + ")");
 		}
 	}
 
@@ -347,21 +409,32 @@ namespace HoH2Archipelago
 				GrantPersistentTrinket(plr, Item::Quality::Epic);
 				break;
 
-			// Filler resource bundles
+			// Shuffled Apothecary Potion Upgrades
+			case ITEM_PROG_POTION_CHARGES:
+				ApplyPotionUpgrade(plr, "potion-charges", 4);
+				break;
+			case ITEM_PROG_POTION_HEALING:
+				ApplyPotionUpgrade(plr, "potion-healing", 5);
+				break;
+			case ITEM_PROG_POTION_MANA:
+				ApplyPotionUpgrade(plr, "potion-mana", 5);
+				break;
+
+			// Filler resource bundles (sent directly to town storage with boosted Wood)
 			case ITEM_GOLD_POUCH:
-				if (plr !is null) plr.GiveMaterial(MaterialType::Gold, 500, true);
+				GiveTownMaterialDirect(town, plr, MaterialType::Gold, 750);
 				break;
 			case ITEM_WOOD_BUNDLE:
-				if (plr !is null) plr.GiveMaterial(MaterialType::Wood, 25, true);
+				GiveTownMaterialDirect(town, plr, MaterialType::Wood, 100);
 				break;
 			case ITEM_STONE_BUNDLE:
-				if (plr !is null) plr.GiveMaterial(MaterialType::Stone, 25, true);
+				GiveTownMaterialDirect(town, plr, MaterialType::Stone, 75);
 				break;
 			case ITEM_CRYSTAL_BUNDLE:
-				if (plr !is null) plr.GiveMaterial(MaterialType::Crystals, 20, true);
+				GiveTownMaterialDirect(town, plr, MaterialType::Crystals, 50);
 				break;
 			case ITEM_IRON_BUNDLE:
-				if (plr !is null) plr.GiveMaterial(MaterialType::Iron, 10, true);
+				GiveTownMaterialDirect(town, plr, MaterialType::Iron, 35);
 				break;
 			case ITEM_XP_TOME:
 				if (plr !is null) plr.GiveExperience(2500, true);
@@ -393,13 +466,24 @@ namespace HoH2Archipelago
 		if (!VarExists("ap_ng_plus_goal")) AddVar("ap_ng_plus_goal", 0);
 		if (!VarExists("ap_dlc_enabled")) AddVar("ap_dlc_enabled", false);
 		if (!VarExists("ap_building_mode")) AddVar("ap_building_mode", BUILDING_MODE_UNGROUPED);
+		if (!VarExists("ap_auto_build")) AddVar("ap_auto_build", false);
+		if (!VarExists("ap_skip_intro")) AddVar("ap_skip_intro", false);
 		if (!VarExists("ap_gear_sanity")) AddVar("ap_gear_sanity", false);
 		if (!VarExists("ap_shop_checks")) AddVar("ap_shop_checks", false);
 		if (!VarExists("ap_shop_checks_per_zone")) AddVar("ap_shop_checks_per_zone", 0);
 		if (!VarExists("ap_chest_checks")) AddVar("ap_chest_checks", false);
 		if (!VarExists("ap_chest_checks_per_zone")) AddVar("ap_chest_checks_per_zone", 0);
+		if (!VarExists("ap_accomplishments")) AddVar("ap_accomplishments", false);
+		if (!VarExists("ap_shuffle_potions")) AddVar("ap_shuffle_potions", false);
+		if (!VarExists("ap_level_checks")) AddVar("ap_level_checks", false);
+		if (!VarExists("ap_boost_move_speed")) AddVar("ap_boost_move_speed", 0);
+		if (!VarExists("ap_boost_dash")) AddVar("ap_boost_dash", 0);
+		if (!VarExists("ap_boost_damage")) AddVar("ap_boost_damage", 0);
+		if (!VarExists("ap_boost_health")) AddVar("ap_boost_health", 0);
+		if (!VarExists("ap_boost_attack_speed")) AddVar("ap_boost_attack_speed", 0);
 		if (!VarExists("ap_death_link_seq")) AddVar("ap_death_link_seq", 0);
 		if (!VarExists("ap_items")) AddVar("ap_items", "");
+		if (!VarExists("ap_feed")) AddVar("ap_feed", "");
 	}
 
 	void SyncSvalBridgeToCvars()
@@ -417,12 +501,23 @@ namespace HoH2Archipelago
 		SetVar("ap_ng_plus_goal", GetParamInt(u, data, "ng_plus_goal", false, 0));
 		SetVar("ap_dlc_enabled", GetParamBool(u, data, "include_celestial_ruins_dlc", false, false));
 		SetVar("ap_building_mode", GetParamInt(u, data, "building_unlock_mode", false, BUILDING_MODE_UNGROUPED));
+		SetVar("ap_auto_build", GetParamBool(u, data, "auto_build_buildings", false, false));
+		SetVar("ap_skip_intro", GetParamBool(u, data, "skip_intro", false, false));
 		SetVar("ap_gear_sanity", GetParamBool(u, data, "gear_sanity", false, false));
 		SetVar("ap_shop_checks", GetParamBool(u, data, "include_shop_checks", false, false));
 		SetVar("ap_shop_checks_per_zone", GetParamInt(u, data, "shop_checks_per_zone", false, 0));
 		SetVar("ap_chest_checks", GetParamBool(u, data, "include_chest_checks", false, false));
 		SetVar("ap_chest_checks_per_zone", GetParamInt(u, data, "chest_checks_per_zone", false, 0));
+		SetVar("ap_accomplishments", GetParamBool(u, data, "include_accomplishments", false, false));
+		SetVar("ap_shuffle_potions", GetParamBool(u, data, "shuffle_potion_upgrades", false, false));
+		SetVar("ap_level_checks", GetParamBool(u, data, "include_level_checks", false, false));
+		SetVar("ap_boost_move_speed", GetParamInt(u, data, "move_speed_boost", false, 0));
+		SetVar("ap_boost_dash", GetParamInt(u, data, "dash_recharge_boost", false, 0));
+		SetVar("ap_boost_damage", GetParamInt(u, data, "damage_boost", false, 0));
+		SetVar("ap_boost_health", GetParamInt(u, data, "health_boost", false, 0));
+		SetVar("ap_boost_attack_speed", GetParamInt(u, data, "attack_speed_boost", false, 0));
 		SetVar("ap_death_link_seq", GetParamInt(u, data, "death_link_seq", false, 0));
+		SetVar("ap_feed", GetParamString(u, data, "feed", false, ""));
 
 		auto arr = GetParamArray(u, data, "items", false);
 		if (arr is null)
@@ -458,11 +553,51 @@ namespace HoH2Archipelago
 		g_ngPlusGoal = GetVarInt("ap_ng_plus_goal");
 		g_dlcEnabled = GetVarBool("ap_dlc_enabled");
 		g_buildingUnlockMode = GetVarInt("ap_building_mode");
+		g_autoBuildBuildings = GetVarBool("ap_auto_build");
+		g_skipIntro = GetVarBool("ap_skip_intro");
 		g_gearSanity = GetVarBool("ap_gear_sanity");
 		g_includeShopChecks = GetVarBool("ap_shop_checks");
 		g_shopChecksPerZone = GetVarInt("ap_shop_checks_per_zone");
 		g_includeChestChecks = GetVarBool("ap_chest_checks");
 		g_chestChecksPerZone = GetVarInt("ap_chest_checks_per_zone");
+		g_includeAccomplishments = GetVarBool("ap_accomplishments");
+		g_shufflePotionUpgrades = GetVarBool("ap_shuffle_potions");
+		g_includeLevelChecks = GetVarBool("ap_level_checks");
+
+		int newMove = GetVarInt("ap_boost_move_speed");
+		int newDash = GetVarInt("ap_boost_dash");
+		int newDmg = GetVarInt("ap_boost_damage");
+		int newHp = GetVarInt("ap_boost_health");
+		int newAtkSpd = GetVarInt("ap_boost_attack_speed");
+		bool boostsChanged = (newMove != g_boostMoveSpeed || newDash != g_boostDashRecharge
+			|| newDmg != g_boostDamage || newHp != g_boostHealth || newAtkSpd != g_boostAttackSpeed);
+		g_boostMoveSpeed = newMove;
+		g_boostDashRecharge = newDash;
+		g_boostDamage = newDmg;
+		g_boostHealth = newHp;
+		g_boostAttackSpeed = newAtkSpd;
+		if (boostsChanged)
+		{
+			auto plr = GetLocalPlayerRecord();
+			if (plr !is null)
+				plr.RefreshModifiers();
+		}
+
+		string feedRaw = GetVarString("ap_feed");
+		if (feedRaw != g_lastFeedRaw)
+		{
+			g_lastFeedRaw = feedRaw;
+			g_feedLines.removeRange(0, g_feedLines.length());
+			if (feedRaw.length() > 0 && feedRaw != "none" && feedRaw != "\"\"")
+			{
+				array<string>@ lines = feedRaw.split("|");
+				for (uint i = 0; i < lines.length(); i++)
+				{
+					if (lines[i].length() > 0)
+						g_feedLines.insertLast(lines[i]);
+				}
+			}
+		}
 
 		int dlSeq = GetVarInt("ap_death_link_seq");
 		if (dlSeq < g_lastDeathLinkSeq)
@@ -865,7 +1000,221 @@ namespace HoH2Archipelago
 
 	int GetShopCheckPriceGold(int zoneIdx, int slotNum)
 	{
+		if (zoneIdx == 0)
+			return 100 + (slotNum - 1) * 25;
 		return (zoneIdx + 1) * 150 + (slotNum - 1) * 25;
+	}
+
+	bool ClaimApothecaryCheck(PlayerRecord@ plr, int locId, const string &in label)
+	{
+		if (!g_shufflePotionUpgrades || HasSentCheck(locId))
+			return false;
+		SendLocationCheck(locId);
+		if (plr !is null)
+			LootLog::PresentBuff(plr, "Archipelago", label);
+		return true;
+	}
+
+	bool IsUnsentGearSanityCandidate(Equipment::Slot slot, Item::Quality q)
+	{
+		if (!g_gearSanity)
+			return false;
+		int locId = 0;
+		if (q == Item::Quality::Common)
+		{
+			if (slot == Equipment::Slot::Head) locId = LOC_GEAR_HEAD_COMMON;
+			else if (slot == Equipment::Slot::Hands) locId = LOC_GEAR_HANDS_COMMON;
+			else if (slot == Equipment::Slot::Back) locId = LOC_GEAR_BACK_COMMON;
+		}
+		else if (q == Item::Quality::Uncommon)
+		{
+			if (slot == Equipment::Slot::MainHand) locId = LOC_GEAR_MAINHAND_UNCOMMON;
+			else if (slot == Equipment::Slot::OffHand) locId = LOC_GEAR_OFFHAND_UNCOMMON;
+			else if (slot == Equipment::Slot::TwoHanded) locId = LOC_GEAR_TWOHAND_UNCOMMON;
+			else if (slot == Equipment::Slot::Head) locId = LOC_GEAR_HEAD_UNCOMMON;
+			else if (slot == Equipment::Slot::Chest) locId = LOC_GEAR_CHEST_UNCOMMON;
+			else if (slot == Equipment::Slot::Feet) locId = LOC_GEAR_FEET_UNCOMMON;
+			else if (slot == Equipment::Slot::Hands) locId = LOC_GEAR_HANDS_UNCOMMON;
+			else if (slot == Equipment::Slot::Back) locId = LOC_GEAR_BACK_UNCOMMON;
+		}
+		else if (q == Item::Quality::Rare)
+		{
+			if (slot == Equipment::Slot::MainHand) locId = LOC_GEAR_MAINHAND_RARE;
+			else if (slot == Equipment::Slot::OffHand) locId = LOC_GEAR_OFFHAND_RARE;
+			else if (slot == Equipment::Slot::TwoHanded) locId = LOC_GEAR_TWOHAND_RARE;
+			else if (slot == Equipment::Slot::Head) locId = LOC_GEAR_HEAD_RARE;
+			else if (slot == Equipment::Slot::Chest) locId = LOC_GEAR_CHEST_RARE;
+			else if (slot == Equipment::Slot::Feet) locId = LOC_GEAR_FEET_RARE;
+			else if (slot == Equipment::Slot::Hands) locId = LOC_GEAR_HANDS_RARE;
+			else if (slot == Equipment::Slot::Back) locId = LOC_GEAR_BACK_RARE;
+		}
+		return locId > 0 && !HasSentCheck(locId);
+	}
+
+	void EnsureSkipIntro()
+	{
+		if (!g_skipIntro)
+			return;
+		auto town = g_myTownRecord;
+		if (town is null)
+			return;
+		uint hIntro = HashString("town_intro_done");
+		if (!town.HasTownFlag(hIntro))
+			town.SetTownFlag(hIntro, true, false);
+		uint hIntroMission = HashString("mission_story_intro_find_npcs_done");
+		if (!town.HasTownFlag(hIntroMission))
+			town.SetTownFlag(hIntroMission, true, false);
+	}
+
+	void CheckAccomplishment(Stats::StatList@ stats, const string &in statId, int64 threshold, int offset)
+	{
+		if (stats is null)
+			return;
+		int locId = LOC_ACCOMPLISHMENT_BASE + offset;
+		if (HasSentCheck(locId))
+			return;
+		if (stats.GetStatCurr(HashString(statId)) >= threshold)
+			SendLocationCheck(locId);
+	}
+
+	void ScanAccomplishmentChecks()
+	{
+		if (!g_includeAccomplishments || g_myTownRecord is null)
+			return;
+		auto stats = g_myTownRecord.statsTown;
+		if (stats is null)
+			return;
+		CheckAccomplishment(stats, "enemy-kills", 100, 0);
+		CheckAccomplishment(stats, "enemy-kills", 500, 1);
+		CheckAccomplishment(stats, "damage-dealt", 10000, 2);
+		CheckAccomplishment(stats, "damage-dealt", 100000, 3);
+		CheckAccomplishment(stats, "crit-count", 100, 4);
+		CheckAccomplishment(stats, "potion-charges-used", 10, 5);
+		CheckAccomplishment(stats, "spent-mana", 1000, 6);
+		CheckAccomplishment(stats, "shrines-used", 5, 7);
+		CheckAccomplishment(stats, "wells-used", 5, 8);
+		CheckAccomplishment(stats, "pyres-used", 3, 9);
+		CheckAccomplishment(stats, "secrets-found", 3, 10);
+		CheckAccomplishment(stats, "shady-trades", 3, 11);
+		CheckAccomplishment(stats, "traveling-cook-meals", 2, 12);
+		CheckAccomplishment(stats, "pickup-health", 25, 13);
+		CheckAccomplishment(stats, "pickup-mana", 25, 14);
+		CheckAccomplishment(stats, "collected-trinket-common", 5, 15);
+		CheckAccomplishment(stats, "collected-trinket-uncommon", 3, 16);
+		CheckAccomplishment(stats, "elixirs-collected", 3, 17);
+		CheckAccomplishment(stats, "buildings-built", 3, 18);
+		CheckAccomplishment(stats, "buildings-built", 8, 19);
+	}
+
+	void ScanLevelChecks()
+	{
+		if (!g_includeLevelChecks)
+			return;
+		auto plr = GetLocalPlayerRecord();
+		if (plr is null)
+			return;
+		int curLvl = int(plr.level);
+		int maxLvl = 20 + 5 * g_ngPlusGoal;
+		if (maxLvl > 35)
+			maxLvl = 35;
+		for (int lvl = 2; lvl <= maxLvl && lvl <= curLvl; lvl++)
+			SendLocationCheck(LOC_LEVEL_BASE + (lvl - 2));
+	}
+
+	void UpdateHighestActReached()
+	{
+		int zoneIdx = GetCurrentDarkCitadelZone();
+		if (zoneIdx > g_highestActReached)
+			g_highestActReached = zoneIdx;
+	}
+
+	class APStatBoostModifier : Modifiers::StatModifier
+	{
+		APStatBoostModifier()
+		{
+			SValueBuilder b;
+			b.PushDictionary();
+			b.PopDictionary();
+			super(UnitPtr(), b.Build());
+			Ordering = 9999;
+		}
+
+		void Modify(PlayerRecord@ player, PlayerStats@ stats, float intensity) override
+		{
+			if (player is null || !player.local || stats is null)
+				return;
+			if (g_boostMoveSpeed > 0)
+				stats.MoveSpeed = float(stats.MoveSpeed) * (1.0f + float(g_boostMoveSpeed) / 100.0f);
+			if (g_boostDashRecharge > 0)
+				stats.DashRechargeMul = float(stats.DashRechargeMul) / (1.0f + float(g_boostDashRecharge) / 100.0f);
+			if (g_boostDamage > 0)
+				stats.DamageMul = float(stats.DamageMul) * (1.0f + float(g_boostDamage) / 100.0f);
+			if (g_boostHealth > 0)
+				stats.Health = int(float(int(stats.Health)) * (1.0f + float(g_boostHealth) / 100.0f));
+			if (g_boostAttackSpeed > 0)
+			{
+				float atkMul = 1.0f + float(g_boostAttackSpeed) / 100.0f;
+				if (stats.MainHand !is null)
+					stats.MainHand.AttackSpeed = float(stats.MainHand.AttackSpeed) * atkMul;
+				if (stats.OffHand !is null)
+					stats.OffHand.AttackSpeed = float(stats.OffHand.AttackSpeed) * atkMul;
+				stats.CastSpeed = float(stats.CastSpeed) * atkMul;
+			}
+		}
+	}
+
+	APStatBoostModifier@ g_apStatBoostMod = null;
+
+	[Hook]
+	void PlayerRecordRefreshModifiers(PlayerRecord@ plr)
+	{
+		if (plr is null || !plr.local)
+			return;
+		if (g_boostMoveSpeed <= 0 && g_boostDashRecharge <= 0 && g_boostDamage <= 0
+			&& g_boostHealth <= 0 && g_boostAttackSpeed <= 0)
+			return;
+		if (g_apStatBoostMod is null)
+			@g_apStatBoostMod = APStatBoostModifier();
+		plr.modifiers.AddModifier(g_apStatBoostMod, 1.0f, null);
+	}
+
+	class APClientFeedHUD : HUDComponent
+	{
+		BitmapFont@ m_font;
+
+		APClientFeedHUD(GUIBuilder@ b)
+		{
+			super(b, "");
+			@m_font = Resources::GetBitmapFont("system/system.fnt");
+			m_drawOnTop = true;
+		}
+
+		void Draw(SpriteBatch& sb, int idt) override
+		{
+			if (!m_visible || m_font is null || g_feedLines.length() == 0)
+				return;
+
+			vec2 pos = vec2(8, g_gameMode.m_wndHeight * g_gameMode.m_wndScale - 24);
+			mat4 tform;
+			tform *= g_gameMode.m_wndInvScaleTransform;
+			tform *= mat::scale(mat4(), m_scale);
+
+			sb.PushTransformation(tform);
+			for (int i = int(g_feedLines.length()) - 1; i >= 0; i--)
+			{
+				auto txt = m_font.BuildText("\\cffffff" + g_feedLines[i]);
+				pos.y -= txt.GetHeight() + 2;
+				sb.DrawString(pos, txt);
+			}
+			sb.PopTransformation();
+		}
+	}
+
+	[Hook]
+	void HUDConstructor(HUD@ hud, GUIBuilder@ b)
+	{
+		if (hud !is null)
+			hud.m_components.insertLast(APClientFeedHUD(b));
 	}
 
 	bool ClaimFloorShopCheck(PlayerRecord@ plr, int zoneIdx = -1, int slotNum = 0)
@@ -914,25 +1263,42 @@ namespace HoH2Archipelago
 		g_pollTimerMs = 0;
 		ReplayAllSentChecks();
 		PollIncomingBridge();
+		EnsureSkipIntro();
 		ProcessPendingBuildings();
 		EnsurePersistentTrinkets();
+		UpdateHighestActReached();
 		ScanTownChecks();
 		ScanGearChecks();
+		ScanAccomplishmentChecks();
+		ScanLevelChecks();
 	}
 
 	[Hook]
 	void GameModeUpdate(BaseGameMode@ gm, int ms, GameInput& gameInput, MenuInput& menuInput)
 	{
+		// Re-apply persistent trinkets immediately whenever a new run clears trinketInventory
+		auto plrNow = GetLocalPlayerRecord();
+		if (plrNow !is null && plrNow.trinketInventory !is null
+			&& g_persistentTrinketHashes.length() > 0
+			&& plrNow.trinketInventory.m_items.length() < g_lastTrinketCount)
+		{
+			EnsurePersistentTrinkets();
+		}
+
 		g_pollTimerMs += ms;
 		if (g_pollTimerMs < POLL_INTERVAL_MS)
 			return;
 		g_pollTimerMs = 0;
 
 		PollIncomingBridge();
+		EnsureSkipIntro();
 		ProcessPendingBuildings();
 		EnsurePersistentTrinkets();
+		UpdateHighestActReached();
 		ScanTownChecks();
 		ScanGearChecks();
+		ScanAccomplishmentChecks();
+		ScanLevelChecks();
 		ScanMissionProgress();
 	}
 
@@ -953,6 +1319,7 @@ namespace HoH2Archipelago
 		builder.PushInteger("ap_last_item_index", g_lastProcessedItemIndex);
 		builder.PushInteger("ap_last_death_link_seq", g_lastDeathLinkSeq);
 		builder.PushInteger("ap_grouped_construction_tier", g_groupedConstructionTier);
+		builder.PushInteger("ap_highest_act_reached", g_highestActReached);
 		builder.PushBoolean("ap_goal_sent", g_goalSent);
 		builder.PushArray("ap_sent_checks");
 		for (uint i = 0; i < g_sentChecks.length(); i++)
@@ -985,6 +1352,7 @@ namespace HoH2Archipelago
 		g_lastProcessedItemIndex = GetParamInt(u, save, "ap_last_item_index", false, -1);
 		g_lastDeathLinkSeq = GetParamInt(u, save, "ap_last_death_link_seq", false, 0);
 		g_groupedConstructionTier = GetParamInt(u, save, "ap_grouped_construction_tier", false, 0);
+		g_highestActReached = GetParamInt(u, save, "ap_highest_act_reached", false, -1);
 		g_goalSent = GetParamBool(u, save, "ap_goal_sent", false, false);
 		g_sentChecks.removeRange(0, g_sentChecks.length());
 		g_apGrantedFlags.removeRange(0, g_apGrantedFlags.length());

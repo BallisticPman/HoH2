@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import asyncio
 import ctypes
+import html
 import json
 import os
 import re
 import sys
+from collections import deque
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -232,6 +234,30 @@ def serialize_incoming_sval(payload: dict[str, Any]) -> str:
         f'{"true" if slot_data.get("include_chest_checks", False) else "false"}</bool>'
     )
     lines.append(f'  <int name="chest_checks_per_zone">{int(slot_data.get("chest_checks_per_zone", 0))}</int>')
+    lines.append(f'  <bool name="skip_intro">{"true" if slot_data.get("skip_intro", False) else "false"}</bool>')
+    lines.append(
+        f'  <bool name="auto_build_buildings">'
+        f'{"true" if slot_data.get("auto_build_buildings", False) else "false"}</bool>'
+    )
+    lines.append(
+        f'  <bool name="include_accomplishments">'
+        f'{"true" if slot_data.get("include_accomplishments", False) else "false"}</bool>'
+    )
+    lines.append(
+        f'  <bool name="shuffle_potion_upgrades">'
+        f'{"true" if slot_data.get("shuffle_potion_upgrades", False) else "false"}</bool>'
+    )
+    lines.append(
+        f'  <bool name="include_level_checks">'
+        f'{"true" if slot_data.get("include_level_checks", False) else "false"}</bool>'
+    )
+    lines.append(f'  <int name="move_speed_boost">{int(slot_data.get("move_speed_boost", 0))}</int>')
+    lines.append(f'  <int name="dash_recharge_boost">{int(slot_data.get("dash_recharge_boost", 0))}</int>')
+    lines.append(f'  <int name="damage_boost">{int(slot_data.get("damage_boost", 0))}</int>')
+    lines.append(f'  <int name="health_boost">{int(slot_data.get("health_boost", 0))}</int>')
+    lines.append(f'  <int name="attack_speed_boost">{int(slot_data.get("attack_speed_boost", 0))}</int>')
+    feed_joined = "|".join(payload.get("feed_lines", []))
+    lines.append(f'  <string name="feed">{html.escape(feed_joined, quote=True)}</string>')
     lines.append('  <array name="items">')
     for entry in payload["items_received"]:
         lines.append("    <dict>")
@@ -249,14 +275,31 @@ AP_CVAR_KEYS: tuple[str, ...] = (
     "ap_ng_plus_goal",
     "ap_dlc_enabled",
     "ap_building_mode",
+    "ap_auto_build",
+    "ap_skip_intro",
     "ap_gear_sanity",
     "ap_shop_checks",
     "ap_shop_checks_per_zone",
     "ap_chest_checks",
     "ap_chest_checks_per_zone",
+    "ap_accomplishments",
+    "ap_shuffle_potions",
+    "ap_level_checks",
+    "ap_boost_move_speed",
+    "ap_boost_dash",
+    "ap_boost_damage",
+    "ap_boost_health",
+    "ap_boost_attack_speed",
     "ap_death_link_seq",
     "ap_items",
+    "ap_feed",
 )
+
+
+def _sanitize_feed_line(text: str) -> str:
+    cleaned = re.sub(r"[\r\n\t|<>\"\\]+", " ", text).strip()
+    cleaned = re.sub(r"\s+", " ", cleaned)
+    return cleaned[:96]
 
 
 def serialize_incoming_cvars(payload: dict[str, Any]) -> dict[str, str]:
@@ -266,19 +309,31 @@ def serialize_incoming_cvars(payload: dict[str, Any]) -> dict[str, str]:
         f'{int(entry["index"])}:{int(entry["item_id"])}'
         for entry in payload.get("items_received", [])
     )
+    feed_joined = "|".join(_sanitize_feed_line(line) for line in payload.get("feed_lines", []) if line.strip())
     return {
         "ap_connected": "true" if payload.get("connected") else "false",
         "ap_goal": str(int(slot_data.get("goal", 0))),
         "ap_ng_plus_goal": str(int(slot_data.get("ng_plus_goal", 0))),
         "ap_dlc_enabled": "true" if slot_data.get("include_celestial_ruins_dlc") else "false",
         "ap_building_mode": str(int(slot_data.get("building_unlock_mode", 0))),
+        "ap_auto_build": "true" if slot_data.get("auto_build_buildings", False) else "false",
+        "ap_skip_intro": "true" if slot_data.get("skip_intro", False) else "false",
         "ap_gear_sanity": "true" if slot_data.get("gear_sanity") else "false",
         "ap_shop_checks": "true" if slot_data.get("include_shop_checks", False) else "false",
         "ap_shop_checks_per_zone": str(int(slot_data.get("shop_checks_per_zone", 0))),
         "ap_chest_checks": "true" if slot_data.get("include_chest_checks", False) else "false",
         "ap_chest_checks_per_zone": str(int(slot_data.get("chest_checks_per_zone", 0))),
+        "ap_accomplishments": "true" if slot_data.get("include_accomplishments", False) else "false",
+        "ap_shuffle_potions": "true" if slot_data.get("shuffle_potion_upgrades", False) else "false",
+        "ap_level_checks": "true" if slot_data.get("include_level_checks", False) else "false",
+        "ap_boost_move_speed": str(int(slot_data.get("move_speed_boost", 0))),
+        "ap_boost_dash": str(int(slot_data.get("dash_recharge_boost", 0))),
+        "ap_boost_damage": str(int(slot_data.get("damage_boost", 0))),
+        "ap_boost_health": str(int(slot_data.get("health_boost", 0))),
+        "ap_boost_attack_speed": str(int(slot_data.get("attack_speed_boost", 0))),
         "ap_death_link_seq": str(int(payload.get("death_link_seq", 0))),
         "ap_items": items_csv if items_csv else "none",
+        "ap_feed": feed_joined if feed_joined else "none",
     }
 
 
@@ -353,6 +408,7 @@ class HoH2Context(CommonContext):
         self._local_checked: set[int] = set()
         self._local_victory: bool = False
         self._session_key: tuple[str | None, int | None] | None = None
+        self._feed_lines: deque[str] = deque(maxlen=6)
         if self.hoh2_dir is not None:
             logger.info(f"Auto-detected Heroes of Hammerwatch 2 at: {self.hoh2_dir}")
         else:
@@ -391,15 +447,32 @@ class HoH2Context(CommonContext):
                 except OSError:
                     self._log_offset = 0
 
+    def _push_feed(self, message: str) -> None:
+        cleaned = _sanitize_feed_line(message)
+        if cleaned:
+            self._feed_lines.append(cleaned)
+
+    def on_print_json(self, args: dict[str, Any]) -> None:
+        super().on_print_json(args)
+        try:
+            text = self.jsontotextparser(args.get("data", []))
+            if isinstance(text, str) and text.strip():
+                self._push_feed(text)
+                self.write_bridge_state()
+        except Exception:
+            pass
+
     def on_package(self, cmd: str, args: dict[str, Any]) -> None:
         if cmd == "Connected":
             new_key = (self.seed_name, args.get("slot", self.slot))
             if self._session_key is not None and new_key != self._session_key:
                 self._reset_session_progress()
+                self._feed_lines.clear()
             self._session_key = new_key
             self.slot_data = args.get("slot_data", {})
             if self.slot_data.get("death_link"):
                 Utils.async_start(self.update_death_link(True))
+            self._push_feed(f"Connected as {self.auth or 'Player'}")
             self.write_bridge_state()
         elif cmd in {"ReceivedItems", "RoomUpdate"}:
             self.write_bridge_state()
@@ -407,6 +480,9 @@ class HoH2Context(CommonContext):
     def on_deathlink(self, data: dict[str, Any]) -> None:
         super().on_deathlink(data)
         self.death_link_seq += 1
+        source = str(data.get("source", "Ally"))
+        cause = str(data.get("cause", "died"))
+        self._push_feed(f"DeathLink: {source} {cause}")
         self.write_bridge_state()
 
     def build_incoming_payload(self) -> dict[str, Any]:
@@ -417,6 +493,7 @@ class HoH2Context(CommonContext):
             "slot_data": self.slot_data,
             "death_link_seq": self.death_link_seq,
             "checked_locations": sorted(self.checked_locations),
+            "feed_lines": list(self._feed_lines),
             "items_received": [
                 {
                     "index": idx,
