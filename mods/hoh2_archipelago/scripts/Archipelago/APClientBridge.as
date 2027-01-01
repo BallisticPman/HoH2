@@ -409,10 +409,10 @@ namespace HoH2Archipelago
 			return;
 
 		UnitPtr u;
-		if (!GetParamBool(u, data, "connected", false, false))
+		bool connected = GetParamBool(u, data, "connected", false, false);
+		SetVar("ap_connected", connected);
+		if (!connected)
 			return;
-
-		SetVar("ap_connected", true);
 		SetVar("ap_goal", GetParamInt(u, data, "goal", false, GOAL_AVATAR));
 		SetVar("ap_ng_plus_goal", GetParamInt(u, data, "ng_plus_goal", false, 0));
 		SetVar("ap_dlc_enabled", GetParamBool(u, data, "include_celestial_ruins_dlc", false, false));
