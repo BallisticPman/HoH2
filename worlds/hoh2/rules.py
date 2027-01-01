@@ -151,6 +151,14 @@ def set_location_rules(world: HoH2World) -> None:
         for loc_name, rule in building_rules.items():
             world.set_rule(world.get_location(loc_name), rule)
 
+    if world.options.shuffle_potion_upgrades:
+        from .locations import APOTHECARY_POTION_LOCATIONS
+
+        grouped = world.options.building_unlock_mode == BuildingUnlockMode.option_grouped
+        apothecary_req: Rule = Has("Progressive Guild Hall", 2) if grouped else Has("Apothecary Unlock")
+        for loc_name in APOTHECARY_POTION_LOCATIONS:
+            world.set_rule(world.get_location(loc_name), apothecary_req)
+
 
 def set_completion_condition(world: HoH2World) -> None:
     if world.options.goal == Goal.option_all_base_bosses and world.options.include_side_missions:

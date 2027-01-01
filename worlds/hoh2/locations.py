@@ -88,23 +88,18 @@ LOCATION_NAME_TO_ID: dict[str, int] = {
     "DLC: Trial of Avarice - Spirit of Avarice": BASE_LOCATION_ID + 404,
     "DLC: Trial of Benevolence - Spirit of Benevolence": BASE_LOCATION_ID + 405,
     "DLC: Unlock Priest Class": BASE_LOCATION_ID + 406,
-    # Gear Sanity (8 equipment slots x 3 NG+0 rarities: Common, Uncommon, Rare)
-    "Gear: Main Hand (Common)": BASE_LOCATION_ID + 501,
+    # Gear Sanity (non-starting Common slots: Head, Hands, Back + all 8 Uncommon & Rare slots = 19 checks)
     "Gear: Main Hand (Uncommon)": BASE_LOCATION_ID + 502,
     "Gear: Main Hand (Rare)": BASE_LOCATION_ID + 503,
-    "Gear: Off Hand (Common)": BASE_LOCATION_ID + 504,
     "Gear: Off Hand (Uncommon)": BASE_LOCATION_ID + 505,
     "Gear: Off Hand (Rare)": BASE_LOCATION_ID + 506,
-    "Gear: Two-Handed (Common)": BASE_LOCATION_ID + 507,
     "Gear: Two-Handed (Uncommon)": BASE_LOCATION_ID + 508,
     "Gear: Two-Handed (Rare)": BASE_LOCATION_ID + 509,
     "Gear: Head (Common)": BASE_LOCATION_ID + 510,
     "Gear: Head (Uncommon)": BASE_LOCATION_ID + 511,
     "Gear: Head (Rare)": BASE_LOCATION_ID + 512,
-    "Gear: Chest (Common)": BASE_LOCATION_ID + 513,
     "Gear: Chest (Uncommon)": BASE_LOCATION_ID + 514,
     "Gear: Chest (Rare)": BASE_LOCATION_ID + 515,
-    "Gear: Feet (Common)": BASE_LOCATION_ID + 516,
     "Gear: Feet (Uncommon)": BASE_LOCATION_ID + 517,
     "Gear: Feet (Rare)": BASE_LOCATION_ID + 518,
     "Gear: Hands (Common)": BASE_LOCATION_ID + 519,
@@ -113,7 +108,129 @@ LOCATION_NAME_TO_ID: dict[str, int] = {
     "Gear: Back (Common)": BASE_LOCATION_ID + 522,
     "Gear: Back (Uncommon)": BASE_LOCATION_ID + 523,
     "Gear: Back (Rare)": BASE_LOCATION_ID + 524,
+    # Floor Shop / Trader Checks (6 Dark Citadel zones x up to 20 items each: 260600-260719)
+    **{
+        f"Act {zone} Shop Item {slot}": BASE_LOCATION_ID + 600 + ((zone - 1) * 20) + (slot - 1)
+        for zone in range(1, 7)
+        for slot in range(1, 21)
+    },
+    # Dungeon Chest Checks replacing trinket drops (6 Dark Citadel zones x up to 20 drops each: 260800-260919)
+    **{
+        f"Act {zone} Chest Drop {slot}": BASE_LOCATION_ID + 800 + ((zone - 1) * 20) + (slot - 1)
+        for zone in range(1, 7)
+        for slot in range(1, 21)
+    },
+    # Guild Hall Accomplishments (20 NG+0-reachable milestones: 261000-261019)
+    "Accomplishment: Enemy Kills I": BASE_LOCATION_ID + 1000,
+    "Accomplishment: Enemy Kills II": BASE_LOCATION_ID + 1001,
+    "Accomplishment: Damage Dealt I": BASE_LOCATION_ID + 1002,
+    "Accomplishment: Damage Dealt II": BASE_LOCATION_ID + 1003,
+    "Accomplishment: Critical Hits I": BASE_LOCATION_ID + 1004,
+    "Accomplishment: Potion Charges Used I": BASE_LOCATION_ID + 1005,
+    "Accomplishment: Mana Spent I": BASE_LOCATION_ID + 1006,
+    "Accomplishment: Shrines Used I": BASE_LOCATION_ID + 1007,
+    "Accomplishment: Wells Used I": BASE_LOCATION_ID + 1008,
+    "Accomplishment: Pyres Used I": BASE_LOCATION_ID + 1009,
+    "Accomplishment: Secrets Found I": BASE_LOCATION_ID + 1010,
+    "Accomplishment: Shady Trades I": BASE_LOCATION_ID + 1011,
+    "Accomplishment: Traveling Cook Meals I": BASE_LOCATION_ID + 1012,
+    "Accomplishment: Health Pickups I": BASE_LOCATION_ID + 1013,
+    "Accomplishment: Mana Pickups I": BASE_LOCATION_ID + 1014,
+    "Accomplishment: Common Trinkets Collected I": BASE_LOCATION_ID + 1015,
+    "Accomplishment: Uncommon Trinkets Collected I": BASE_LOCATION_ID + 1016,
+    "Accomplishment: Elixirs Collected I": BASE_LOCATION_ID + 1017,
+    "Accomplishment: Buildings Built I": BASE_LOCATION_ID + 1018,
+    "Accomplishment: Buildings Built II": BASE_LOCATION_ID + 1019,
+    # Generic Character Level Checks (Levels 2-35: 261100-261133; active max = 20 + 5 * ng_plus_goal)
+    **{
+        f"Character Level {lvl}": BASE_LOCATION_ID + 1100 + (lvl - 2)
+        for lvl in range(2, 36)
+    },
+    # Shuffled Apothecary Potion Upgrade Shop Checks (14 checks: 261200-261213)
+    "Apothecary: Potion Charges 1": BASE_LOCATION_ID + 1200,
+    "Apothecary: Potion Charges 2": BASE_LOCATION_ID + 1201,
+    "Apothecary: Potion Charges 3": BASE_LOCATION_ID + 1202,
+    "Apothecary: Potion Charges 4": BASE_LOCATION_ID + 1203,
+    "Apothecary: Potion Healing 1": BASE_LOCATION_ID + 1204,
+    "Apothecary: Potion Healing 2": BASE_LOCATION_ID + 1205,
+    "Apothecary: Potion Healing 3": BASE_LOCATION_ID + 1206,
+    "Apothecary: Potion Healing 4": BASE_LOCATION_ID + 1207,
+    "Apothecary: Potion Healing 5": BASE_LOCATION_ID + 1208,
+    "Apothecary: Potion Mana 1": BASE_LOCATION_ID + 1209,
+    "Apothecary: Potion Mana 2": BASE_LOCATION_ID + 1210,
+    "Apothecary: Potion Mana 3": BASE_LOCATION_ID + 1211,
+    "Apothecary: Potion Mana 4": BASE_LOCATION_ID + 1212,
+    "Apothecary: Potion Mana 5": BASE_LOCATION_ID + 1213,
 }
+
+MAX_ZONE_CHECKS = 20
+
+ACT_REGION_NAMES: tuple[str, ...] = (
+    "Act 1 - Forest & Dark Caves",
+    "Act 2 - Temple & Crypt",
+    "Act 3 - Dungeon",
+    "Act 4 - Barracks",
+    "Act 5 - Courts",
+    "Act 6 - Dark Halls",
+)
+
+SHOP_CHECK_LOCATIONS: tuple[str, ...] = tuple(
+    f"Act {zone} Shop Item {slot}" for zone in range(1, 7) for slot in range(1, MAX_ZONE_CHECKS + 1)
+)
+
+CHEST_CHECK_LOCATIONS: tuple[str, ...] = tuple(
+    f"Act {zone} Chest Drop {slot}" for zone in range(1, 7) for slot in range(1, MAX_ZONE_CHECKS + 1)
+)
+
+ACCOMPLISHMENT_EARLY_LOCATIONS: tuple[str, ...] = (
+    "Accomplishment: Enemy Kills I",
+    "Accomplishment: Damage Dealt I",
+    "Accomplishment: Critical Hits I",
+    "Accomplishment: Potion Charges Used I",
+    "Accomplishment: Mana Spent I",
+    "Accomplishment: Shrines Used I",
+    "Accomplishment: Wells Used I",
+    "Accomplishment: Pyres Used I",
+    "Accomplishment: Secrets Found I",
+    "Accomplishment: Health Pickups I",
+    "Accomplishment: Mana Pickups I",
+    "Accomplishment: Common Trinkets Collected I",
+    "Accomplishment: Buildings Built I",
+)
+
+ACCOMPLISHMENT_MID_LOCATIONS: tuple[str, ...] = (
+    "Accomplishment: Enemy Kills II",
+    "Accomplishment: Damage Dealt II",
+    "Accomplishment: Shady Trades I",
+    "Accomplishment: Traveling Cook Meals I",
+    "Accomplishment: Uncommon Trinkets Collected I",
+    "Accomplishment: Elixirs Collected I",
+    "Accomplishment: Buildings Built II",
+)
+
+ACCOMPLISHMENT_LOCATIONS: tuple[str, ...] = (
+    *ACCOMPLISHMENT_EARLY_LOCATIONS,
+    *ACCOMPLISHMENT_MID_LOCATIONS,
+)
+
+LEVEL_CHECK_LOCATIONS: tuple[str, ...] = tuple(f"Character Level {lvl}" for lvl in range(2, 36))
+
+APOTHECARY_POTION_LOCATIONS: tuple[str, ...] = (
+    "Apothecary: Potion Charges 1",
+    "Apothecary: Potion Charges 2",
+    "Apothecary: Potion Charges 3",
+    "Apothecary: Potion Charges 4",
+    "Apothecary: Potion Healing 1",
+    "Apothecary: Potion Healing 2",
+    "Apothecary: Potion Healing 3",
+    "Apothecary: Potion Healing 4",
+    "Apothecary: Potion Healing 5",
+    "Apothecary: Potion Mana 1",
+    "Apothecary: Potion Mana 2",
+    "Apothecary: Potion Mana 3",
+    "Apothecary: Potion Mana 4",
+    "Apothecary: Potion Mana 5",
+)
 
 CELESTIAL_RUINS_DLC_LOCATIONS: tuple[str, ...] = (
     "DLC: Trial of Valor - Spirit of Valor",
@@ -159,13 +276,10 @@ SIDE_MISSION_LOCATIONS: tuple[str, ...] = (
     "Side Mission: Ghostly Crypt - Wraith",
 )
 
+# Characters start with Common gear in Main Hand, Off Hand, Two-Handed, Chest, and Feet,
+# so Common gear-sanity checks only cover non-starting slots (Head, Hands, Back).
 GEAR_SANITY_COMMON_LOCATIONS: tuple[str, ...] = (
-    "Gear: Main Hand (Common)",
-    "Gear: Off Hand (Common)",
-    "Gear: Two-Handed (Common)",
     "Gear: Head (Common)",
-    "Gear: Chest (Common)",
-    "Gear: Feet (Common)",
     "Gear: Hands (Common)",
     "Gear: Back (Common)",
 )
@@ -221,6 +335,11 @@ LOCATION_NAME_GROUPS: dict[str, set[str]] = {
     "Side Missions": set(SIDE_MISSION_LOCATIONS),
     "Celestial Ruins DLC": set(CELESTIAL_RUINS_DLC_LOCATIONS),
     "Gear Sanity": set(GEAR_SANITY_LOCATIONS),
+    "Floor Shops": set(SHOP_CHECK_LOCATIONS),
+    "Dungeon Chests": set(CHEST_CHECK_LOCATIONS),
+    "Accomplishments": set(ACCOMPLISHMENT_LOCATIONS),
+    "Character Levels": set(LEVEL_CHECK_LOCATIONS),
+    "Apothecary Potions": set(APOTHECARY_POTION_LOCATIONS),
 }
 
 
@@ -247,7 +366,8 @@ def create_regular_locations(world: HoH2World) -> None:
     act6 = world.get_region("Act 6 - Dark Halls")
     celestial = world.get_region("Celestial Ruins")
 
-    town.add_locations(get_location_names_with_ids(["Rescue Townsfolk (Intro)"]), HoH2Location)
+    if not world.options.skip_intro:
+        town.add_locations(get_location_names_with_ids(["Rescue Townsfolk (Intro)"]), HoH2Location)
 
     act1.add_locations(
         get_location_names_with_ids(
@@ -337,6 +457,41 @@ def create_regular_locations(world: HoH2World) -> None:
         act1.add_locations(get_location_names_with_ids(GEAR_SANITY_COMMON_LOCATIONS), HoH2Location)
         act2.add_locations(get_location_names_with_ids(GEAR_SANITY_UNCOMMON_LOCATIONS), HoH2Location)
         act3.add_locations(get_location_names_with_ids(GEAR_SANITY_RARE_LOCATIONS), HoH2Location)
+
+    act_regions = (act1, act2, act3, act4, act5, act6)
+    if world.options.include_shop_checks:
+        shop_count = int(world.options.shop_checks_per_zone)
+        for zone_idx, region in enumerate(act_regions, start=1):
+            zone_shop_locs = [f"Act {zone_idx} Shop Item {slot}" for slot in range(1, shop_count + 1)]
+            region.add_locations(get_location_names_with_ids(zone_shop_locs), HoH2Location)
+
+    if world.options.include_chest_checks:
+        chest_count = int(world.options.chest_checks_per_zone)
+        for zone_idx, region in enumerate(act_regions, start=1):
+            zone_chest_locs = [f"Act {zone_idx} Chest Drop {slot}" for slot in range(1, chest_count + 1)]
+            region.add_locations(get_location_names_with_ids(zone_chest_locs), HoH2Location)
+
+    if world.options.include_accomplishments:
+        act1.add_locations(get_location_names_with_ids(ACCOMPLISHMENT_EARLY_LOCATIONS), HoH2Location)
+        act2.add_locations(get_location_names_with_ids(ACCOMPLISHMENT_MID_LOCATIONS), HoH2Location)
+
+    if world.options.include_level_checks:
+        max_level = 20 + 5 * int(world.options.ng_plus_goal)
+        for lvl in range(2, max_level + 1):
+            if lvl <= 7:
+                target_region = act1
+            elif lvl <= 12:
+                target_region = act2
+            elif lvl <= 16:
+                target_region = act3
+            elif lvl <= 20:
+                target_region = act4
+            else:
+                target_region = act6
+            target_region.add_locations(get_location_names_with_ids([f"Character Level {lvl}"]), HoH2Location)
+
+    if world.options.shuffle_potion_upgrades:
+        town.add_locations(get_location_names_with_ids(APOTHECARY_POTION_LOCATIONS), HoH2Location)
 
     # Celestial Ruins DLC locations are always created; when DLC is disabled they are locked
     # to local filler items so they never hold progression, useful, or other players' items.

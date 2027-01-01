@@ -7,7 +7,15 @@ from BaseClasses import ItemClassification
 
 from ..client import HoH2Context, serialize_incoming_sval
 from ..items import PERSISTENT_TRINKET_ITEMS
-from ..locations import CELESTIAL_RUINS_DLC_LOCATIONS, GEAR_SANITY_LOCATIONS, LOCATION_NAME_TO_ID
+from ..locations import (
+    ACCOMPLISHMENT_LOCATIONS,
+    APOTHECARY_POTION_LOCATIONS,
+    CELESTIAL_RUINS_DLC_LOCATIONS,
+    CHEST_CHECK_LOCATIONS,
+    GEAR_SANITY_LOCATIONS,
+    LOCATION_NAME_TO_ID,
+    SHOP_CHECK_LOCATIONS,
+)
 from .bases import HoH2TestBase
 
 
@@ -73,6 +81,11 @@ class TestHoH2MinimalOptions(HoH2TestBase):
         "include_celestial_ruins_dlc": False,
         "include_side_missions": False,
         "include_building_upgrades": False,
+        "include_shop_checks": False,
+        "include_chest_checks": False,
+        "include_accomplishments": False,
+        "shuffle_potion_upgrades": False,
+        "include_level_checks": False,
         "include_npc_rescues": False,
         "trap_chance": 25,
     }
@@ -130,11 +143,19 @@ class TestHoH2GearSanityAndPersistentTrinkets(HoH2TestBase):
         "persistent_trinket_count": 6,
     }
 
-    def test_gear_sanity_24_slot_rarity_locations(self) -> None:
+    def test_gear_sanity_19_slot_rarity_locations(self) -> None:
         world_locs = set(self.world.multiworld.regions.location_cache[1].keys())
-        self.assertEqual(len(GEAR_SANITY_LOCATIONS), 24)
+        self.assertEqual(len(GEAR_SANITY_LOCATIONS), 19)
         for loc_name in GEAR_SANITY_LOCATIONS:
             self.assertIn(loc_name, world_locs)
+        for starting_common in (
+            "Gear: Main Hand (Common)",
+            "Gear: Off Hand (Common)",
+            "Gear: Two-Handed (Common)",
+            "Gear: Chest (Common)",
+            "Gear: Feet (Common)",
+        ):
+            self.assertNotIn(starting_common, world_locs)
 
     def test_persistent_trinkets_respect_max_rarity(self) -> None:
         trinket_items = [item for item in self.multiworld.itempool if item.name in PERSISTENT_TRINKET_ITEMS]
@@ -157,19 +178,61 @@ class TestHoH2PersistentTrinketsDisabled(HoH2TestBase):
         self.assertEqual(len(trinket_items), 0)
 
 
+class TestHoH2ShopAndChestChecksMax(HoH2TestBase):
+    """Floor shop checks and dungeon chest checks scale up to 20 per zone (120 each)."""
+
+    options: ClassVar[dict[str, Any]] = {
+        "include_shop_checks": True,
+        "shop_checks_per_zone": 20,
+        "include_chest_checks": True,
+        "chest_checks_per_zone": 20,
+    }
+
+    def test_max_shop_and_chest_locations_created(self) -> None:
+        world_locs = set(self.world.multiworld.regions.location_cache[1].keys())
+        self.assertEqual(len(SHOP_CHECK_LOCATIONS), 120)
+        self.assertEqual(len(CHEST_CHECK_LOCATIONS), 120)
+        for loc_name in SHOP_CHECK_LOCATIONS:
+            self.assertIn(loc_name, world_locs)
+        for loc_name in CHEST_CHECK_LOCATIONS:
+            self.assertIn(loc_name, world_locs)
+
+    def test_zone_gating_on_shop_and_chest_checks(self) -> None:
+        self.assertTrue(self.can_reach_location("Act 1 Shop Item 1"))
+        self.assertTrue(self.can_reach_location("Act 1 Chest Drop 20"))
+        self.assertFalse(self.can_reach_location("Act 2 Shop Item 1"))
+        self.assertFalse(self.can_reach_location("Act 6 Chest Drop 1"))
+        self.collect_by_name(["Progressive Guild Hall", "Progressive Blacksmith"])
+        self.assertTrue(self.can_reach_location("Act 2 Shop Item 1"))
+        self.assertTrue(self.can_reach_location("Act 2 Chest Drop 20"))
+
+
 class TestHoH2ClientBridge(unittest.IsolatedAsyncioTestCase):
     def test_serialize_incoming_sval(self) -> None:
         sval = serialize_incoming_sval(
             {
                 "connected": True,
                 "death_link_seq": 2,
-                "slot_data": {"goal": 0, "ng_plus_goal": 1, "include_celestial_ruins_dlc": True},
+                "slot_data": {
+                    "goal": 0,
+                    "ng_plus_goal": 1,
+                    "include_celestial_ruins_dlc": True,
+                    "include_shop_checks": True,
+                    "shop_checks_per_zone": 12,
+                    "include_chest_checks": True,
+                    "chest_checks_per_zone": 8,
+                },
                 "items_received": [{"index": 0, "item_id": 260001}],
+                "feed_lines": ["\x1b[32mBrian\x1b[0m found \x1b[35mGuild Hall\x1b[0m"],
             }
         )
         self.assertIn('<bool name="connected">true</bool>', sval)
         self.assertIn('<int name="item_id">260001</int>', sval)
         self.assertIn('<bool name="include_celestial_ruins_dlc">true</bool>', sval)
+        self.assertIn('<int name="shop_checks_per_zone">12</int>', sval)
+        self.assertIn('<int name="chest_checks_per_zone">8</int>', sval)
+        self.assertIn('<string name="feed">Brian found Guild Hall</string>', sval)
+        self.assertNotIn("\x1b", sval)
 
     async def test_poll_outgoing_log_and_json(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -214,3 +277,95 @@ class TestHoH2ClientBridge(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(ctx.death_link_seq, 0)
             finally:
                 ctx.keep_alive_task.cancel()
+
+    def test_cvar_serialization_and_cfg_update(self) -> None:
+        from ..client import serialize_incoming_cvars, update_hoh2_cfg
+
+        payload = {
+            "connected": True,
+            "death_link_seq": 3,
+            "slot_data": {
+                "goal": 1,
+                "ng_plus_goal": 2,
+                "include_celestial_ruins_dlc": True,
+                "building_unlock_mode": 1,
+                "gear_sanity": True,
+                "include_shop_checks": True,
+                "shop_checks_per_zone": 8,
+                "include_chest_checks": True,
+                "chest_checks_per_zone": 6,
+            },
+            "items_received": [
+                {"index": 0, "item_id": 260001},
+                {"index": 1, "item_id": 260201},
+            ],
+        }
+        cvars = serialize_incoming_cvars(payload)
+        self.assertEqual(cvars["ap_connected"], "true")
+        self.assertEqual(cvars["ap_goal"], "1")
+        self.assertEqual(cvars["ap_items"], "0:260001,1:260201")
+        self.assertEqual(cvars["ap_shop_checks_per_zone"], "8")
+        self.assertEqual(cvars["ap_chest_checks_per_zone"], "6")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "HWR2.exe.cfg"
+            cfg.write_text("v_fps_limit 250\nap_goal 0\nsnd_volume 0.3\n", encoding="utf-8")
+            update_hoh2_cfg(cfg, cvars)
+            lines = cfg.read_text(encoding="utf-8").splitlines()
+            self.assertIn("v_fps_limit 250", lines)
+            self.assertIn("snd_volume 0.3", lines)
+            self.assertIn("ap_goal 1", lines)
+            self.assertIn("ap_items 0:260001,1:260201", lines)
+            self.assertEqual(sum(1 for line in lines if line.startswith("ap_goal ")), 1)
+
+
+class TestHoH2PlaytestEnhancements(HoH2TestBase):
+    """Skip intro, accomplishments, shuffled potion upgrades, NG+ level checks, and stat boosts."""
+
+    options: ClassVar[dict[str, Any]] = {
+        "skip_intro": True,
+        "include_accomplishments": True,
+        "shuffle_potion_upgrades": True,
+        "include_level_checks": True,
+        "ng_plus_goal": 2,
+        "auto_build_buildings": True,
+        "move_speed_boost": 25,
+        "dash_recharge_boost": 40,
+        "damage_boost": 30,
+        "health_boost": 30,
+        "attack_speed_boost": 25,
+    }
+
+    def test_skip_intro_excludes_intro_location(self) -> None:
+        world_locs = set(self.world.multiworld.regions.location_cache[1].keys())
+        self.assertNotIn("Rescue Townsfolk (Intro)", world_locs)
+
+    def test_accomplishments_and_level_checks_and_potions(self) -> None:
+        world_locs = set(self.world.multiworld.regions.location_cache[1].keys())
+        for loc_name in ACCOMPLISHMENT_LOCATIONS:
+            self.assertIn(loc_name, world_locs)
+        for loc_name in APOTHECARY_POTION_LOCATIONS:
+            self.assertIn(loc_name, world_locs)
+        # ng_plus_goal=2 => levels 2..30 inclusive (29 checks), level 31 excluded
+        for lvl in range(2, 31):
+            self.assertIn(f"Character Level {lvl}", world_locs)
+        self.assertNotIn("Character Level 31", world_locs)
+
+        pool_names = [item.name for item in self.multiworld.itempool]
+        self.assertEqual(pool_names.count("Progressive Potion Charges"), 4)
+        self.assertEqual(pool_names.count("Progressive Potion Healing"), 5)
+        self.assertEqual(pool_names.count("Progressive Potion Mana"), 5)
+
+        self.assertFalse(self.can_reach_location("Apothecary: Potion Charges 1"))
+        self.collect_by_name(["Apothecary Unlock"])
+        self.assertTrue(self.can_reach_location("Apothecary: Potion Charges 1"))
+
+    def test_slot_data_contains_stat_boosts_and_toggles(self) -> None:
+        slot_data = self.world.fill_slot_data()
+        self.assertEqual(slot_data["skip_intro"], 1)
+        self.assertEqual(slot_data["auto_build_buildings"], 1)
+        self.assertEqual(slot_data["move_speed_boost"], 25)
+        self.assertEqual(slot_data["dash_recharge_boost"], 40)
+        self.assertEqual(slot_data["damage_boost"], 30)
+        self.assertEqual(slot_data["health_boost"], 30)
+        self.assertEqual(slot_data["attack_speed_boost"], 25)
