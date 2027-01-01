@@ -22,6 +22,9 @@ namespace HoH2Archipelago
 	int g_boostHealth = 0;
 	int g_boostAttackSpeed = 0;
 	int g_highestActReached = -1;
+	int g_apPotionChargesLevel = 0;
+	int g_apPotionHealingLevel = 0;
+	int g_apPotionManaLevel = 0;
 	int g_groupedConstructionTier = 0;
 	bool g_goalSent = false;
 	bool g_ignoringDeathLink = false;
@@ -273,20 +276,73 @@ namespace HoH2Archipelago
 
 	void ApplyPotionUpgrade(PlayerRecord@ plr, const string &in upgradeId, int maxLevel)
 	{
+		int targetLvl = 0;
+		if (upgradeId == "potion-charges")
+		{
+			if (g_apPotionChargesLevel < maxLevel) g_apPotionChargesLevel++;
+			targetLvl = g_apPotionChargesLevel;
+		}
+		else if (upgradeId == "potion-healing")
+		{
+			if (g_apPotionHealingLevel < maxLevel) g_apPotionHealingLevel++;
+			targetLvl = g_apPotionHealingLevel;
+		}
+		else if (upgradeId == "potion-mana")
+		{
+			if (g_apPotionManaLevel < maxLevel) g_apPotionManaLevel++;
+			targetLvl = g_apPotionManaLevel;
+		}
 		if (plr is null)
 			return;
 		uint shopHash = HashString("apothecary");
 		uint upgrHash = HashString(upgradeId);
 		int cur = plr.GetShopUpgradeLevel(shopHash, upgrHash);
-		int nextLvl = cur + 1;
-		if (nextLvl > maxLevel)
-			nextLvl = maxLevel;
-		if (nextLvl > cur)
+		if (targetLvl > cur)
 		{
-			plr.SetShopUpgradeLevel(shopHash, upgrHash, nextLvl);
+			plr.SetShopUpgradeLevel(shopHash, upgrHash, targetLvl);
 			plr.RefreshModifiers();
-			LootLog::PresentBuff(plr, "Archipelago", "Potion Upgrade (" + upgradeId + " Lv " + nextLvl + ")");
+			LootLog::PresentBuff(plr, "Archipelago", "Potion Upgrade (" + upgradeId + " Lv " + targetLvl + ")");
 		}
+	}
+
+	void EnsureApPotionUpgrades()
+	{
+		if (g_apPotionChargesLevel <= 0 && g_apPotionHealingLevel <= 0 && g_apPotionManaLevel <= 0)
+			return;
+		auto plr = GetLocalPlayerRecord();
+		if (plr is null)
+			return;
+		uint shopHash = HashString("apothecary");
+		bool updated = false;
+		if (g_apPotionChargesLevel > 0)
+		{
+			uint h = HashString("potion-charges");
+			if (plr.GetShopUpgradeLevel(shopHash, h) < g_apPotionChargesLevel)
+			{
+				plr.SetShopUpgradeLevel(shopHash, h, g_apPotionChargesLevel);
+				updated = true;
+			}
+		}
+		if (g_apPotionHealingLevel > 0)
+		{
+			uint h = HashString("potion-healing");
+			if (plr.GetShopUpgradeLevel(shopHash, h) < g_apPotionHealingLevel)
+			{
+				plr.SetShopUpgradeLevel(shopHash, h, g_apPotionHealingLevel);
+				updated = true;
+			}
+		}
+		if (g_apPotionManaLevel > 0)
+		{
+			uint h = HashString("potion-mana");
+			if (plr.GetShopUpgradeLevel(shopHash, h) < g_apPotionManaLevel)
+			{
+				plr.SetShopUpgradeLevel(shopHash, h, g_apPotionManaLevel);
+				updated = true;
+			}
+		}
+		if (updated)
+			plr.RefreshModifiers();
 	}
 
 	void ApplyReceivedItem(int itemId)
@@ -1266,6 +1322,7 @@ namespace HoH2Archipelago
 		EnsureSkipIntro();
 		ProcessPendingBuildings();
 		EnsurePersistentTrinkets();
+		EnsureApPotionUpgrades();
 		UpdateHighestActReached();
 		ScanTownChecks();
 		ScanGearChecks();
@@ -1294,6 +1351,7 @@ namespace HoH2Archipelago
 		EnsureSkipIntro();
 		ProcessPendingBuildings();
 		EnsurePersistentTrinkets();
+		EnsureApPotionUpgrades();
 		UpdateHighestActReached();
 		ScanTownChecks();
 		ScanGearChecks();
@@ -1320,6 +1378,9 @@ namespace HoH2Archipelago
 		builder.PushInteger("ap_last_death_link_seq", g_lastDeathLinkSeq);
 		builder.PushInteger("ap_grouped_construction_tier", g_groupedConstructionTier);
 		builder.PushInteger("ap_highest_act_reached", g_highestActReached);
+		builder.PushInteger("ap_potion_charges_lvl", g_apPotionChargesLevel);
+		builder.PushInteger("ap_potion_healing_lvl", g_apPotionHealingLevel);
+		builder.PushInteger("ap_potion_mana_lvl", g_apPotionManaLevel);
 		builder.PushBoolean("ap_goal_sent", g_goalSent);
 		builder.PushArray("ap_sent_checks");
 		for (uint i = 0; i < g_sentChecks.length(); i++)
@@ -1353,6 +1414,9 @@ namespace HoH2Archipelago
 		g_lastDeathLinkSeq = GetParamInt(u, save, "ap_last_death_link_seq", false, 0);
 		g_groupedConstructionTier = GetParamInt(u, save, "ap_grouped_construction_tier", false, 0);
 		g_highestActReached = GetParamInt(u, save, "ap_highest_act_reached", false, -1);
+		g_apPotionChargesLevel = GetParamInt(u, save, "ap_potion_charges_lvl", false, 0);
+		g_apPotionHealingLevel = GetParamInt(u, save, "ap_potion_healing_lvl", false, 0);
+		g_apPotionManaLevel = GetParamInt(u, save, "ap_potion_mana_lvl", false, 0);
 		g_goalSent = GetParamBool(u, save, "ap_goal_sent", false, false);
 		g_sentChecks.removeRange(0, g_sentChecks.length());
 		g_apGrantedFlags.removeRange(0, g_apGrantedFlags.length());
